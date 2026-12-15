@@ -1,5 +1,5 @@
 {
-  "name": "Sermões Pro v3.7 Premium",
+  "name": "Sermões Pro v3.8 Premium",
   "short_name": "Sermões Pro",
   "start_url": "index.html",
   "display": "standalone",
@@ -7,5 +7,5 @@
   "theme_color": "#c5a059",
   "scope": "./",
   "lang": "pt-BR",
-  "description": "Gerador de sermões com perfis de voz, modo batalha espiritual e revisão automática."
+  "description": "Gerador de sermões com perfis de voz, modo batalha, revisão automática e modelos autoatualizáveis."
 }
