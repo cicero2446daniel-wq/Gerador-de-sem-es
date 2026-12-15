@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Sermões Pro v3.7 - Premium corrigida</title>
+    <title>Sermões Pro v3.8 - Premium autoatualizável</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0b0b0b">
     
@@ -56,7 +56,7 @@
     <div class="flex items-center gap-4">
         <div class="text-xl font-black tracking-widest flex items-center gap-2">
             <i class="fa-solid fa-bible text-gold"></i>
-            <span class="hidden sm:inline">SERMÕES PRO</span><span class="text-[10px] font-bold text-gray-500 tracking-normal">v3.7 corrigida</span>
+            <span class="hidden sm:inline">SERMÕES PRO</span><span class="text-[10px] font-bold text-gray-500 tracking-normal">v3.8 autoatualizável</span>
         </div>
     </div>
     <div class="flex items-center gap-3">
@@ -151,6 +151,9 @@
                             </div>
                         </div>
                     </div>
+                    <p id="modelos-status" class="text-[10px] text-gray-600 leading-relaxed mb-3">
+                        Modelos verificados automaticamente a cada geração.
+                    </p>
                     <button onclick="toggleConfig()" class="w-full py-2 bg-dark-surface hover:bg-dark-border border border-dark-border rounded-lg text-xs font-medium transition-all">
                         Configurar Chaves
                     </button>
@@ -353,6 +356,9 @@
                     <span class="material-symbols-outlined">delete</span>
                 </button>
             </div>
+            <button onclick="verificarModelosAgora()" class="w-full py-3 rounded-xl bg-dark-surface border border-dark-border text-xs font-bold uppercase tracking-widest hover:border-gold transition-all">
+                <span class="material-symbols-outlined text-sm align-middle">sync</span> Verificar Modelos Agora
+            </button>
             <button onclick="testarChaves()" class="w-full py-3 rounded-xl bg-dark-surface border border-dark-border text-xs font-bold uppercase tracking-widest hover:border-gold transition-all">
                 <span class="material-symbols-outlined text-sm align-middle">network_check</span> Testar Chaves
             </button>
@@ -540,6 +546,13 @@ Integre de forma totalmente natural no texto os termos: "legalidade espiritual",
         renderizarListaEstilos();
         atualizarInterfaceHistorico();
         atualizarStatusUI();
+        mostrarModelosEmCache();
+        // Verificação silenciosa ao abrir, se a última tiver mais de 24h.
+        const cache = lerCacheModelos();
+        const vencido = !cache || (Date.now() - new Date(cache.em).getTime() > 24 * 60 * 60 * 1000);
+        if (vencido && (MINHA_CHAVE.trim() || (localStorage.getItem('sermoespro_groq_key') || '').trim())) {
+            obterProvedoresModelos().then(({ provedores }) => mostrarModelosAtuais(provedores)).catch(() => {});
+        }
     }
 
     function atualizarLabelDuracao(toggle) {
@@ -656,50 +669,214 @@ Integre de forma totalmente natural no texto os termos: "legalidade espiritual",
         toggleConfig();
     }
 
-    async function testarChaves() {
-        const status = document.getElementById('teste-chaves-status');
-        const k = document.getElementById('api-key-input').value.trim() || MINHA_CHAVE;
-        const gk = document.getElementById('groq-key-input').value.trim() ||
-                   (localStorage.getItem('sermoespro_groq_key') || '').trim();
-        const resultados = [];
-        status.textContent = 'Testando...';
+    // ═══════════════════════════════════════════════════════════════════
+    //  AUTOATUALIZAÇÃO DE MODELOS
+    //  Antes de gerar, o app pergunta ao Google e à Groq quais modelos
+    //  existem para a chave do usuário e escolhe os melhores pelas regras
+    //  abaixo. Se um modelo for aposentado ou um novo for lançado, o app
+    //  se ajusta sozinho, sem precisar trocar o arquivo.
+    //  Regras de segurança:
+    //  - Gemini: só família Flash estável (nunca preview, imagem, áudio
+    //    ou Live); Flash-Lite só como reserva avisada.
+    //  - Groq: só GPT-OSS, do maior para o menor; o menor é reserva.
+    //  - Se a consulta falhar, usa a lista conhecida abaixo.
+    // ═══════════════════════════════════════════════════════════════════
+    const MODELOS_PADRAO = {
+        Gemini: [
+            { id: 'gemini-3.8-flash',      label: 'Gemini 3.8 Flash',      reserva: false },
+            { id: 'gemini-3.6-flash',      label: 'Gemini 3.6 Flash',      reserva: false },
+            { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', reserva: true }
+        ],
+        Groq: [
+            { id: 'openai/gpt-oss-120b', label: 'Groq · GPT-OSS 120B', reserva: false },
+            { id: 'openai/gpt-oss-20b',  label: 'Groq · GPT-OSS 20B',  reserva: true }
+        ]
+    };
 
-        if (k) {
-            try {
-                const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash', {
-                    headers: { 'x-goog-api-key': k }
-                });
-                resultados.push(resp.ok
-                    ? '✅ Gemini: chave aceita e modelo 3.8 Flash acessível.'
-                    : `❌ Gemini: o Google recusou (erro ${resp.status}). Confira a chave/projeto no AI Studio.`);
-            } catch (_) {
-                resultados.push('⚠️ Gemini: não foi possível testar (sem conexão?).');
+    function lerCacheModelos() {
+        try {
+            const cache = JSON.parse(localStorage.getItem('sermoespro_modelos_cache') || 'null');
+            return cache && cache.em ? cache : null;
+        } catch (_) {
+            return null;
+        }
+    }
+
+    function rotuloGemini(id, displayName) {
+        if (displayName && displayName !== id && /^[A-Za-z0-9 .\-]+$/.test(displayName)) return displayName;
+        const m = id.match(/^gemini-(\d+(?:\.\d+)?)-flash(-lite)?$/);
+        return m ? `Gemini ${m[1]} Flash${m[2] ? '-Lite' : ''}` : id;
+    }
+
+    async function descobrirModelosGemini(chaveInformada) {
+        const chave = (chaveInformada || MINHA_CHAVE).trim();
+        if (!chave) return { modelos: null, erro: 'sem chave' };
+        try {
+            const resp = await fetchComLimite('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200', {
+                headers: { 'x-goog-api-key': chave }
+            }, 10000);
+            let dados = {};
+            try { dados = await resp.json(); } catch (_) {}
+            if (!resp.ok || dados.error) {
+                return { modelos: null, erro: dados.error?.message || `erro ${resp.status}` };
             }
-        } else {
-            resultados.push('⚠️ Gemini: nenhuma chave informada.');
+            const candidatos = (dados.models || [])
+                .map(m => ({
+                    id: String(m.name || '').replace(/^models\//, ''),
+                    displayName: m.displayName || '',
+                    metodos: m.supportedGenerationMethods || [],
+                    limiteSaida: m.outputTokenLimit || 0
+                }))
+                .filter(m => !m.metodos.length || m.metodos.includes('generateContent'))
+                .filter(m => !m.limiteSaida || m.limiteSaida >= 8192);
+
+            const versao = id => {
+                const m = id.match(/^gemini-(\d+)(?:\.(\d+))?-flash/);
+                return m ? [parseInt(m[1], 10), parseInt(m[2] || '0', 10)] : [0, 0];
+            };
+            const porVersao = (a, b) => {
+                const va = versao(a.id), vb = versao(b.id);
+                return vb[0] - va[0] || vb[1] - va[1];
+            };
+            const flash = candidatos
+                .filter(m => /^gemini-\d+(?:\.\d+)?-flash$/.test(m.id))
+                .sort(porVersao).slice(0, 2)
+                .map(m => ({ id: m.id, label: rotuloGemini(m.id, m.displayName), reserva: false }));
+            const lite = candidatos
+                .filter(m => /^gemini-\d+(?:\.\d+)?-flash-lite$/.test(m.id))
+                .sort(porVersao).slice(0, 1)
+                .map(m => ({ id: m.id, label: rotuloGemini(m.id, m.displayName), reserva: true }));
+
+            const modelos = [...flash, ...lite];
+            return modelos.length
+                ? { modelos, erro: '' }
+                : { modelos: null, erro: 'nenhum modelo Flash estável na lista da conta' };
+        } catch (e) {
+            return { modelos: null, erro: e?.msg || 'falha de conexão' };
+        }
+    }
+
+    async function descobrirModelosGroq(chaveInformada) {
+        const chave = (chaveInformada || localStorage.getItem('sermoespro_groq_key') || '').trim();
+        if (!chave) return { modelos: null, erro: 'sem chave' };
+        try {
+            const resp = await fetchComLimite('https://api.groq.com/openai/v1/models', {
+                headers: { 'Authorization': `Bearer ${chave}` }
+            }, 10000);
+            let dados = {};
+            try { dados = await resp.json(); } catch (_) {}
+            if (!resp.ok || dados.error) {
+                return { modelos: null, erro: dados.error?.message || `erro ${resp.status}` };
+            }
+            const modelos = (dados.data || [])
+                .map(m => String(m.id || ''))
+                .filter(id => /^openai\/gpt-oss-\d+b$/.test(id))
+                .sort((a, b) => parseInt(b.match(/(\d+)b$/)[1], 10) - parseInt(a.match(/(\d+)b$/)[1], 10))
+                .slice(0, 2)
+                .map((id, i) => ({
+                    id,
+                    label: `Groq · GPT-OSS ${id.match(/(\d+)b$/)[1]}B`,
+                    reserva: i > 0
+                }));
+            return modelos.length
+                ? { modelos, erro: '' }
+                : { modelos: null, erro: 'nenhum modelo GPT-OSS na lista da conta' };
+        } catch (e) {
+            return { modelos: null, erro: e?.msg || 'falha de conexão' };
+        }
+    }
+
+    async function obterProvedoresModelos() {
+        const cacheAnterior = lerCacheModelos();
+        const [gemini, groq] = await Promise.all([descobrirModelosGemini(), descobrirModelosGroq()]);
+        const modelosGemini = gemini.modelos || MODELOS_PADRAO.Gemini;
+        const modelosGroq = groq.modelos || MODELOS_PADRAO.Groq;
+        const avisos = [];
+
+        // Detecta troca automática em relação à última verificação.
+        const principalAnterior = cacheAnterior?.gemini?.[0];
+        if (gemini.modelos && principalAnterior && principalAnterior !== modelosGemini[0].id) {
+            avisos.push(`Modelo Gemini atualizado automaticamente: ${principalAnterior} → ${modelosGemini[0].id}.`);
+        }
+        const groqAnterior = cacheAnterior?.groq?.[0];
+        if (groq.modelos && groqAnterior && groqAnterior !== modelosGroq[0].id) {
+            avisos.push(`Modelo Groq atualizado automaticamente: ${groqAnterior} → ${modelosGroq[0].id}.`);
+        }
+        if (!gemini.modelos && MINHA_CHAVE.trim()) {
+            avisos.push('Não foi possível consultar a lista de modelos do Google agora; usando a última lista conhecida.');
         }
 
-        if (gk) {
+        if (gemini.modelos || groq.modelos) {
             try {
-                const resp = await fetch('https://api.groq.com/openai/v1/models', {
-                    headers: { 'Authorization': `Bearer ${gk}` }
-                });
-                if (resp.ok) {
-                    const dados = await resp.json();
-                    const ids = (dados.data || []).map(m => m.id);
-                    resultados.push(ids.includes('openai/gpt-oss-120b')
-                        ? '✅ Groq: chave aceita e GPT-OSS 120B disponível.'
-                        : '⚠️ Groq: chave aceita, mas o GPT-OSS 120B não apareceu na lista da conta.');
-                } else {
-                    resultados.push(`❌ Groq: recusou a chave (erro ${resp.status}).`);
-                }
-            } catch (_) {
-                resultados.push('⚠️ Groq: não foi possível testar (sem conexão?).');
-            }
+                localStorage.setItem('sermoespro_modelos_cache', JSON.stringify({
+                    em: new Date().toISOString(),
+                    gemini: modelosGemini.map(m => m.id),
+                    groq: modelosGroq.map(m => m.id)
+                }));
+            } catch (_) {}
+        }
+
+        return {
+            avisos,
+            errosDescoberta: { Gemini: gemini.erro, Groq: groq.erro },
+            provedores: [
+                { nome: 'Gemini', disponivel: !!MINHA_CHAVE.trim(), modelos: modelosGemini },
+                { nome: 'Groq', disponivel: !!(localStorage.getItem('sermoespro_groq_key') || '').trim(), modelos: modelosGroq }
+            ]
+        };
+    }
+
+    function mostrarModelosAtuais(provedores) {
+        const el = document.getElementById('modelos-status');
+        if (!el) return;
+        const partes = provedores
+            .filter(p => p.disponivel)
+            .map(p => `${p.nome}: ${p.modelos.map(m => m.label.replace(/^Groq · /, '')).join(' → ')}`);
+        el.textContent = partes.length
+            ? `Modelos atuais — ${partes.join(' · ')}`
+            : 'Modelos verificados automaticamente a cada geração.';
+    }
+
+    function mostrarModelosEmCache() {
+        const cache = lerCacheModelos();
+        const el = document.getElementById('modelos-status');
+        if (!el || !cache) return;
+        const partes = [];
+        if (cache.gemini?.length) partes.push(`Gemini: ${cache.gemini.join(' → ')}`);
+        if (cache.groq?.length) partes.push(`Groq: ${cache.groq.join(' → ')}`);
+        if (partes.length) el.textContent = `Modelos atuais — ${partes.join(' · ')}`;
+    }
+
+    async function verificarModelosAgora() {
+        const status = document.getElementById('teste-chaves-status');
+        status.textContent = 'Consultando Google e Groq...';
+        const { provedores, avisos } = await obterProvedoresModelos();
+        mostrarModelosAtuais(provedores);
+        const linhas = provedores.map(p => p.disponivel
+            ? `${p.nome}: ${p.modelos.map(m => `${m.id}${m.reserva ? ' (reserva)' : ''}`).join(' → ')}`
+            : `${p.nome}: sem chave configurada.`);
+        status.innerHTML = [...linhas, ...avisos].map(l => escaparHTML(l)).join('<br>');
+    }
+
+    async function testarChaves() {
+        const status = document.getElementById('teste-chaves-status');
+        status.textContent = 'Testando...';
+        const [gemini, groq] = await Promise.all([
+            descobrirModelosGemini(document.getElementById('api-key-input').value.trim()),
+            descobrirModelosGroq(document.getElementById('groq-key-input').value.trim())
+        ]);
+        const resultados = [];
+        resultados.push(gemini.modelos
+            ? `✅ Gemini: chave aceita. Modelos: ${gemini.modelos.map(m => m.id).join(' → ')}.`
+            : `❌ Gemini: ${gemini.erro}. Confira a chave/projeto no AI Studio.`);
+        if ((localStorage.getItem('sermoespro_groq_key') || '').trim() ||
+            document.getElementById('groq-key-input').value.trim()) {
+            resultados.push(groq.modelos
+                ? `✅ Groq: chave aceita. Modelos: ${groq.modelos.map(m => m.id).join(' → ')}.`
+                : `❌ Groq: ${groq.erro}.`);
         } else {
             resultados.push('ℹ️ Groq: sem chave de backup configurada.');
         }
-
         status.innerHTML = resultados.map(r => escaparHTML(r)).join('<br>');
     }
 
@@ -930,32 +1107,23 @@ ${estruturaRequerida}
 
 Escreva em português brasileiro fluente e correto, mantendo o foco no tema do início ao fim. Antes de entregar, releia o texto inteiro e corrija qualquer erro de português, frase confusa, repetição ou referência bíblica duvidosa. Entregue somente o sermão, sem comentários sobre o processo.`;
 
-        // ── Modelos atuais, em ordem de qualidade ──
-        // O Lite/20B é só reserva de emergência e a tela avisa quando é usado,
-        // para nunca haver troca silenciosa para um modelo mais fraco.
-        const PROVEDORES = [
-            {
-                nome: 'Gemini', disponivel: !!MINHA_CHAVE.trim(),
-                modelos: [
-                    { id: 'gemini-3.8-flash',      label: 'Gemini 3.8 Flash',      reserva: false },
-                    { id: 'gemini-3.6-flash',      label: 'Gemini 3.6 Flash',      reserva: false },
-                    { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', reserva: true }
-                ]
-            },
-            {
-                nome: 'Groq', disponivel: !!(localStorage.getItem('sermoespro_groq_key') || '').trim(),
-                modelos: [
-                    { id: 'openai/gpt-oss-120b', label: 'Groq · GPT-OSS 120B', reserva: false },
-                    { id: 'openai/gpt-oss-20b',  label: 'Groq · GPT-OSS 20B',  reserva: true }
-                ]
-            }
-        ];
+        // ── Modelos descobertos automaticamente (com reserva conhecida) ──
+        mostrarProgresso('Verificando os modelos atuais no Google e na Groq...', 'sync');
+        const { provedores: PROVEDORES, avisos: avisosModelos } = await obterProvedoresModelos();
+        mostrarModelosAtuais(PROVEDORES);
 
         const maxTokens = modoIgreja ? 16000 : 10000;
 
         async function chamarModelo(provedor, modelo, sistema, prompt) {
             if (provedor === 'Gemini') {
-                const response = await fetchComLimite(
+                const montarCorpo = comThinking => JSON.stringify({
+                    systemInstruction: { parts: [{ text: sistema }] },
+                    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                    generationConfig: comThinking
+                        ? { maxOutputTokens: maxTokens, thinkingConfig: { thinkingLevel: 'medium' } }
+                        : { maxOutputTokens: maxTokens }
+                });
+                const chamar = comThinking => fetchComLimite(
                     `https://generativelanguage.googleapis.com/v1beta/models/${modelo.id}:generateContent`,
                     {
                         method: 'POST',
@@ -963,15 +1131,17 @@ Escreva em português brasileiro fluente e correto, mantendo o foco no tema do i
                             'Content-Type': 'application/json',
                             'x-goog-api-key': MINHA_CHAVE.trim()
                         },
-                        body: JSON.stringify({
-                            systemInstruction: { parts: [{ text: sistema }] },
-                            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                            generationConfig: {
-                                maxOutputTokens: maxTokens,
-                                thinkingConfig: { thinkingLevel: 'medium' }
-                            }
-                        })
+                        body: montarCorpo(comThinking)
                     }, 240000);
+                let response = await chamar(true);
+                if (response.status === 400) {
+                    // Modelo futuro pode não aceitar thinkingLevel: autocorrige
+                    // repetindo a mesma chamada sem esse parâmetro.
+                    const previa = await response.clone().json().catch(() => ({}));
+                    if (/thinking/i.test(previa.error?.message || '')) {
+                        response = await chamar(false);
+                    }
+                }
                 let data = {};
                 try { data = await response.json(); } catch (_) {}
                 if (!response.ok || data.error) {
@@ -1069,6 +1239,11 @@ Escreva em português brasileiro fluente e correto, mantendo o foco no tema do i
                                     melhorRascunho = { texto: parcial, provedor: provedor.nome, modelo, avaliacao };
                                 }
                             }
+                            if (tipo === 'MODELO') {
+                                // Modelo aposentado: esquece a lista guardada para
+                                // a próxima geração consultar o Google de novo.
+                                try { localStorage.removeItem('sermoespro_modelos_cache'); } catch (_) {}
+                            }
                             if (tipo === 'SOBRECARGA' && tentativa < 2) {
                                 mostrarProgresso(`${modelo.label} está ocupado. Tentando de novo em 4 segundos...`, 'hourglass_top');
                                 await sleep(4000);
@@ -1153,6 +1328,7 @@ ${textoFinal}
                         <span class="material-symbols-outlined text-xs">${usouFallback ? 'shield' : 'auto_awesome'}</span>
                         Estrutura homilética montada via ${escaparHTML(modeloUsado.label)}${revisado ? ' · revisado automaticamente' : ''}
                     </p>
+                    ${avisosModelos.map(a => `<p class="text-xs mt-2 text-blue-400">🔄 ${escaparHTML(a)}</p>`).join('')}
                     ${modeloUsado.reserva ? '<p class="text-xs mt-2 text-yellow-500">⚠️ Foi usado o modelo reserva, de qualidade reduzida. Confira o texto com atenção redobrada.</p>' : ''}
                     ${avisoEstrutura ? `<p class="text-xs mt-2 text-yellow-500">⚠️ ${escaparHTML(avisoEstrutura)}</p>` : ''}
                     ${avisoRevisao ? `<p class="text-xs mt-2 text-yellow-500">⚠️ ${escaparHTML(avisoRevisao)}</p>` : ''}
