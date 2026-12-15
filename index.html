@@ -1,361 +1,720 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html class="dark" lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Gerador de Sermões Pro v4</title>
+    <title>Sermões Pro v3.7 - Premium corrigida</title>
     <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#0b0b0b">
+    
+    <!-- Dependências -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    "colors": {
+                        "gold": "#c5a059",
+                        "dark-bg": "#0b0b0b",
+                        "dark-card": "#161616",
+                        "dark-input": "#0b0b0b",
+                        "dark-border": "#333333",
+                        "dark-surface": "#1e1f26",
+                    },
+                    "fontFamily": {
+                        "inter": ["Inter", "sans-serif"],
+                    }
+                },
+            },
+        }
+    </script>
     <style>
-        :root { --bg: #0b0b0b; --gold: #c5a059; --card: #161616; --text: #f0f0f0; --input: #252525; }
-        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); padding: 15px; margin: 0; -webkit-font-smoothing: antialiased; }
-
-        .container { max-width: 600px; margin: auto; background: var(--card); border: 1px solid var(--gold); border-radius: 20px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); position: relative; box-sizing: border-box; }
-
-        h1 { color: var(--gold); text-align: center; font-size: 1.8rem; text-transform: uppercase; letter-spacing: 2px; margin-bottom: 5px; }
-
-        label { display: block; color: #888; font-size: 11px; text-transform: uppercase; font-weight: bold; letter-spacing: 1px; margin-bottom: 6px; }
-
-        textarea, select {
-            width: 100%; padding: 16px; background: var(--input); color: white;
-            border: 1px solid #444; border-radius: 12px; margin-bottom: 15px;
-            font-size: 17px; outline: none; box-sizing: border-box; resize: none;
-            font-family: 'Segoe UI', sans-serif;
-        }
-        textarea:focus, select:focus { border-color: var(--gold); }
-        select option { background: #252525; }
-
-        .btn-gerar {
-            width: 100%; padding: 20px; background: var(--gold); color: #000;
-            border: none; border-radius: 12px; font-weight: bold; cursor: pointer;
-            font-size: 17px; text-transform: uppercase;
-            display: flex; justify-content: center; align-items: center; gap: 10px;
-            transition: 0.3s; margin-bottom: 12px;
-        }
-        .btn-gerar:active { transform: scale(0.98); }
-        .btn-gerar:disabled { background: #444; color: #888; cursor: not-allowed; }
-
-        .btns-secundarios {
-            display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 5px;
-        }
-        .btn-sec {
-            padding: 14px; border: none; border-radius: 12px; cursor: pointer;
-            font-weight: bold; font-size: 13px; text-transform: uppercase;
-            display: flex; align-items: center; justify-content: center; gap: 7px;
-            transition: 0.2s;
-        }
-        .btn-sec:active { transform: scale(0.97); }
-        .btn-salvar  { background: #2980b9; color: #fff; }
-        .btn-hist    { background: #8e44ad; color: #fff; }
-        .btn-pdf     { background: #27ae60; color: #fff; }
-
-        #roteiro {
-            margin-top: 20px; padding: 20px;
-            background: rgba(255,255,255,0.02);
-            border-radius: 12px; border-left: 5px solid var(--gold);
-            line-height: 1.85; font-size: 18px; color: #ddd;
-            white-space: pre-wrap; min-height: 80px;
-        }
-        #roteiro b { color: var(--gold); font-weight: 700; }
-        #roteiro h2 { color: var(--gold); margin-bottom: 6px; font-size: 20px; }
-        #roteiro hr { border-top: 1px solid #333; margin: 16px 0; }
-
-        .settings-btn {
-            position: absolute; top: 20px; right: 20px; color: var(--gold);
-            cursor: pointer; font-size: 20px; z-index: 10; display: flex; align-items: center;
-        }
-        .key-badge {
-            position: absolute; top: -5px; right: -5px;
-            width: 11px; height: 11px; border-radius: 50%;
-            border: 2px solid var(--card); display: none;
-        }
-        .key-badge.alert { background: #e74c3c; display: block; }
-        .key-badge.ok    { background: #2ecc71; display: block; }
-
-        #config-panel {
-            display: none; background: #1a1a1a; padding: 18px; border-radius: 12px;
-            margin-bottom: 15px; border: 1px solid var(--gold); animation: fadeIn 0.3s;
-        }
-        #config-panel label { color: var(--gold); font-size: 12px; margin-bottom: 8px; display:block; }
-
-        .key-status-bar {
-            display: flex; align-items: center; gap: 8px;
-            background: #111; border-radius: 8px; padding: 10px 14px;
-            margin-bottom: 12px; font-size: 13px;
-        }
-        .key-status-bar .dot { width:9px; height:9px; border-radius:50%; flex-shrink:0; }
-        .status-ok    .dot { background: #2ecc71; }
-        .status-alert .dot { background: #e74c3c; }
-        .status-none  .dot { background: #888; }
-        .status-saved .dot { background: var(--gold); }
-
-        .opcao-revisao {
-            display: flex; gap: 12px; align-items: flex-start;
-            background: rgba(197,160,89,0.08); border: 1px solid rgba(197,160,89,0.45);
-            border-radius: 12px; padding: 14px; margin-bottom: 15px;
-            color: #ddd; font-size: 14px; font-weight: normal;
-            letter-spacing: normal; text-transform: none; line-height: 1.45; cursor: pointer;
-        }
-        .opcao-revisao input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--gold); flex-shrink: 0; }
-        .opcao-revisao strong { color: var(--gold); }
-        .opcao-revisao small { display: block; color: #999; margin-top: 3px; }
-        .key-status-bar span { color: #aaa; }
-
-        #modalHistorico {
-            display: none; position: fixed; top: 0; left: 0;
-            width: 100%; height: 100%;
-            background: rgba(0,0,0,0.94); z-index: 1000;
-            padding: 20px; overflow-y: auto; backdrop-filter: blur(6px);
-        }
-        .modal-inner { max-width: 600px; margin: 30px auto; }
-        .item-lista {
-            background: #1a1a1a; padding: 16px 18px; border-radius: 12px;
-            margin-bottom: 10px; display: flex; justify-content: space-between;
-            align-items: center; border: 1px solid #333; transition: 0.2s;
-        }
-        .item-lista:hover { border-color: var(--gold); }
-        .item-lista strong { color: var(--gold); font-size: 15px; }
-        .item-data { font-size: 11px; color: #666; margin-top: 2px; }
-        .btn-abrir  { background: var(--gold); color: #000; padding: 8px 14px; border-radius: 8px; border: none; cursor: pointer; font-weight: bold; font-size: 12px; }
-        .btn-excluir { background: #e74c3c; color: white; padding: 8px 12px; border-radius: 8px; border: none; cursor: pointer; font-size: 12px; }
-
-        .history-section { margin-top: 30px; max-width: 600px; margin-left: auto; margin-right: auto; border-top: 1px solid #333; padding-top: 20px; }
-        .history-item { background: #1a1a1a; padding: 16px; border-radius: 10px; margin-bottom: 10px; border: 1px solid #333; cursor: pointer; transition: 0.2s; font-size: 15px; }
-        .history-item:hover { border-color: var(--gold); }
-        .badge { background: var(--gold); color: black; padding: 2px 8px; border-radius: 5px; font-size: 10px; font-weight: bold; }
-
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-
-        @media(max-width: 420px) {
-            h1 { font-size: 1.4rem; }
-            .btns-secundarios { grid-template-columns: 1fr 1fr; }
-            .btn-pdf { grid-column: span 2; }
-        }
+        .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+        .gold-gradient { background: linear-gradient(135deg, #c5a059 0%, #967a44 100%); }
+        .glass-panel { background: rgba(22, 22, 22, 0.8); backdrop-filter: blur(12px); }
+        #roteiro { white-space: pre-wrap; line-height: 1.8; }
+        #roteiro b { color: #c5a059; font-weight: 700; }
+        #roteiro:focus { outline: 1px dashed #c5a059; padding: 4px; border-radius: 8px; }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #0b0b0b; }
+        ::-webkit-scrollbar-thumb { background: #333; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #c5a059; }
     </style>
 </head>
-<body onload="inicializarApp()">
+<body class="bg-dark-bg text-gray-200 font-inter min-h-screen" onload="inicializarApp()">
 
-<div class="container">
-    <div class="settings-btn" onclick="toggleConfig()" title="Configurações da API" style="position:absolute; top:20px; right:20px;">
-        <i class="fa-solid fa-cog"></i>
-        <span class="key-badge" id="key-badge"></span>
-    </div>
-
-    <h1><i class="fa-solid fa-bible"></i> Sermões Pro</h1>
-    <p style="text-align:center; font-size:14px; color:#888; margin-bottom:20px;">Pregador: Cicero Daniel &nbsp;•&nbsp; v4 corrigida</p>
-
-    <!-- Painel de configuração -->
-    <div id="config-panel">
-        <label><i class="fa-solid fa-key"></i> &nbsp;CHAVE API GEMINI</label>
-
-        <!-- Status atual -->
-        <div class="key-status-bar status-none" id="key-status-bar">
-            <span class="dot"></span>
-            <span id="key-status-text">Verificando...</span>
+<!-- Header TopBar -->
+<header class="bg-dark-bg text-gold border-b border-dark-border shadow-2xl flex justify-between items-center px-6 py-4 w-full sticky top-0 z-50">
+    <div class="flex items-center gap-4">
+        <div class="text-xl font-black tracking-widest flex items-center gap-2">
+            <i class="fa-solid fa-bible text-gold"></i>
+            <span class="hidden sm:inline">SERMÕES PRO</span><span class="text-[10px] font-bold text-gray-500 tracking-normal">v3.7 corrigida</span>
         </div>
+    </div>
+    <div class="flex items-center gap-3">
+        <button onclick="toggleConfig()" class="text-gray-500 hover:text-gold transition-colors relative p-2" title="Configurações">
+            <span class="material-symbols-outlined">settings</span>
+            <span id="key-badge" class="absolute top-1 right-1 w-2 h-2 rounded-full bg-gray-500"></span>
+        </button>
+        <button onclick="abrirHistorico()" class="text-gray-500 hover:text-gold transition-colors p-2" title="Histórico">
+            <span class="material-symbols-outlined">history</span>
+        </button>
+        <div class="h-8 w-8 rounded-full bg-dark-surface flex items-center justify-center border border-dark-border">
+            <span class="material-symbols-outlined text-sm">account_circle</span>
+        </div>
+    </div>
+</header>
 
-        <input type="password" id="api-key-input"
-               style="width:100%; background:#000; color:#00ff00; border:1px solid #444; padding:12px; border-radius:8px; margin-bottom:10px; box-sizing:border-box; font-size:14px; font-family:monospace; letter-spacing:1px;"
-               placeholder="Cole sua chave do Google AI Studio aqui..."
-               oninput="document.getElementById('btn-salvar-chave').style.background='#c5a059'">
-
-        <div style="display:flex; gap:8px;">
-            <button id="btn-salvar-chave" onclick="saveKey()"
-                    style="flex:1; background:var(--gold); border:none; padding:13px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:15px; transition:0.2s;">
-                <i class="fa-solid fa-floppy-disk"></i> SALVAR CHAVE
-            </button>
-            <button onclick="testarChave()" title="Testar chave salva"
-                    style="background:#2980b9; border:none; padding:13px 16px; border-radius:8px; cursor:pointer; color:#fff; font-size:15px;">
-                <i class="fa-solid fa-plug-circle-check"></i>
-            </button>
-            <button onclick="removerChave()" title="Apagar chave salva"
-                    style="background:#c0392b; border:none; padding:13px 16px; border-radius:8px; cursor:pointer; color:#fff; font-size:15px;">
-                <i class="fa-solid fa-trash"></i>
+<div class="flex">
+    <!-- SideNavBar (Desktop) -->
+    <aside class="hidden md:flex bg-dark-card h-screen w-64 border-r border-dark-border fixed left-0 top-[65px] flex-col pt-8 z-40">
+        <div class="px-6 mb-8">
+            <div class="bg-dark-surface p-4 rounded-xl border border-dark-border flex items-center gap-3">
+                <div class="h-10 w-10 rounded-full gold-gradient flex items-center justify-center text-dark-bg font-bold">CD</div>
+                <div>
+                    <p class="text-sm font-medium uppercase tracking-wider text-gold">Pregador</p>
+                    <p class="text-xs text-gray-400">Cicero Daniel</p>
+                </div>
+            </div>
+        </div>
+        <nav class="flex-1 space-y-1 px-3">
+            <div onclick="window.scrollTo({top:0, behavior:'smooth'})" class="bg-dark-surface text-gold border-l-4 border-gold px-4 py-3 flex items-center gap-3 cursor-pointer">
+                <span class="material-symbols-outlined">auto_awesome</span>
+                <span class="text-sm font-medium uppercase tracking-wider">Novo Sermão</span>
+            </div>
+            <div onclick="abrirHistorico()" class="text-gray-400 hover:bg-dark-surface hover:text-white px-4 py-3 flex items-center gap-3 cursor-pointer transition-all">
+                <span class="material-symbols-outlined">menu_book</span>
+                <span class="text-sm font-medium uppercase tracking-wider">Biblioteca</span>
+            </div>
+        </nav>
+        <div class="px-6 py-8 border-t border-dark-border mt-auto">
+            <button onclick="gerarSermao()" class="gold-gradient w-full py-3 rounded-lg text-dark-bg font-bold text-sm uppercase tracking-widest transition-all hover:brightness-110 active:scale-95">
+                Gerar Agora
             </button>
         </div>
+    </aside>
 
-        <p style="color:#555; font-size:11px; margin-top:10px; text-align:center; line-height:1.6;">
-            Chave gratuita em <strong style="color:var(--gold)">aistudio.google.com</strong><br>
-            <span style="color:#444;">A chave é armazenada apenas neste dispositivo.</span>
-        </p>
-    </div>
+    <!-- Main Content -->
+    <main class="flex-1 md:ml-64 p-4 md:p-8 pb-20 md:pb-8">
+        <div class="max-w-[1200px] mx-auto space-y-8">
+            
+            <!-- Welcome Header -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 bg-dark-card border border-dark-border rounded-2xl p-8 relative overflow-hidden group">
+                    <div class="relative z-10">
+                        <h1 class="text-3xl md:text-4xl font-bold text-gold mb-2">Componha com Autoridade</h1>
+                        <p class="text-gray-400 text-lg max-w-lg">Alterne facilmente entre esboços rápidos para suas lives de 15 min ou pregações completas de 30 min para a Igreja.</p>
+                    </div>
+                    <div class="absolute right-[-5%] top-[-5%] opacity-10 group-hover:opacity-20 transition-opacity">
+                        <span class="material-symbols-outlined text-[200px]">auto_awesome</span>
+                    </div>
+                </div>
 
-    <label>Tema ou Versículo</label>
-    <textarea id="tema" placeholder="Sobre o que vamos pregar hoje? Ex: Fé que move montanhas (Mateus 17:20)" rows="3"></textarea>
+                <!-- Mini API Status Panel -->
+                <div class="bg-dark-card border border-dark-border rounded-2xl p-6 shadow-xl">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-gold font-bold flex items-center gap-2 uppercase text-xs tracking-widest">
+                            <span class="material-symbols-outlined text-sm">key</span> API Status
+                        </h3>
+                        <div id="status-pill" class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-gray-500/10 border border-gray-500/20 text-[10px] text-gray-500 font-bold uppercase">
+                            <span class="w-1.5 h-1.5 rounded-full bg-gray-500"></span> Verificando
+                        </div>
+                    </div>
+                    <!-- Status rows -->
+                    <div class="space-y-2 mb-4">
+                        <div class="flex items-center justify-between bg-dark-surface rounded-lg px-3 py-2 border border-dark-border">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-sm text-gold">auto_awesome</span>
+                                <span class="text-[11px] font-bold uppercase text-gray-400">Gemini</span>
+                                <span class="text-[10px] text-gray-600">Principal</span>
+                            </div>
+                            <div id="gemini-status-row" class="flex items-center gap-1 text-[10px] font-bold text-red-500">
+                                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> Sem chave
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between bg-dark-surface rounded-lg px-3 py-2 border border-dark-border">
+                            <div class="flex items-center gap-2">
+                                <span class="material-symbols-outlined text-sm text-blue-400">shield</span>
+                                <span class="text-[11px] font-bold uppercase text-gray-400">Groq</span>
+                                <span class="text-[10px] text-gray-600">Backup</span>
+                            </div>
+                            <div id="groq-status-row" class="flex items-center gap-1 text-[10px] font-bold text-gray-600">
+                                <span class="w-1.5 h-1.5 rounded-full bg-gray-600"></span> Não configurado
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="toggleConfig()" class="w-full py-2 bg-dark-surface hover:bg-dark-border border border-dark-border rounded-lg text-xs font-medium transition-all">
+                        Configurar Chaves
+                    </button>
+                </div>
+            </div>
 
-    <label>Estilo de Referência</label>
-    <select id="estiloReferencia">
-        <option value="Pr. Cláudio Duarte">Pr. Cláudio Duarte</option>
-        <option value="Pr. Hernandes Dias Lopes">Pr. Hernandes Dias Lopes</option>
-        <option value="Pr. Isaias de Oliveira">Pr. Isaias de Oliveira</option>
-        <option value="Miss. Edmeia Williams">Miss. Edmeia Williams</option>
-    </select>
+            <!-- Main Generation Grid -->
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-8">
+                
+                <!-- Left: Control Panel -->
+                <div class="xl:col-span-4 space-y-6">
+                    <div class="bg-dark-card border border-dark-border rounded-2xl p-6 space-y-6">
+                        <div class="space-y-4">
+                            <div>
+                                <label class="text-xs font-bold text-gray-500 uppercase tracking-widest block mb-2">Tema ou Versículo Base</label>
+                                <textarea id="tema" class="w-full bg-dark-input border border-dark-border rounded-xl px-4 py-3 text-sm min-h-[100px] focus:border-gold focus:ring-1 focus:ring-gold/30 focus:outline-none transition-all placeholder:text-gray-700" placeholder="Ex: Fé que move montanhas (Mateus 17:20)..."></textarea>
+                            </div>
+                            <div>
+                                <div class="flex justify-between items-center mb-2">
+                                    <label class="text-xs font-bold text-gray-500 uppercase tracking-widest block">Estilos de Referência (Máx. 3)</label>
+                                    <span id="contador-estilos" class="text-[10px] bg-dark-surface px-2 py-0.5 rounded border border-dark-border text-gold font-bold">0/3</span>
+                                </div>
+                                <div id="container-estilos-multiples" class="grid grid-cols-1 gap-2 max-h-[160px] overflow-y-auto p-1 bg-dark-input rounded-xl border border-dark-border">
+                                    <!-- Gerado via JS -->
+                                </div>
+                            </div>
 
-    <label class="opcao-revisao" for="revisaoAutomatica">
-        <input type="checkbox" id="revisaoAutomatica" checked>
-        <span>
-            <strong>Revisão automática do texto</strong> — confere português, coerência, repetições e referências bíblicas antes de entregar.
-            <small>Recomendado. Usa uma segunda chamada ao mesmo modelo; desmarque se a cota gratuita estiver acabando.</small>
-        </span>
-    </label>
+                            <!-- NOVO RECURSO: Seletor de Tempo / Ambiente de Pregação -->
+                            <div class="bg-dark-surface p-4 rounded-xl border border-dark-border">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center gap-2">
+                                        <span class="material-symbols-outlined text-gold">hourglass_top</span>
+                                        <div>
+                                            <p class="text-xs font-bold uppercase text-gray-300 tracking-wider">Duração Avançada</p>
+                                            <p id="label-duracao" class="text-[11px] text-gray-500">Modo Devocional (10-15 min)</p>
+                                        </div>
+                                    </div>
+                                    <!-- Toggle Switch Estilizado -->
+                                    <label class="relative inline-flex items-center cursor-pointer select-none">
+                                        <input type="checkbox" id="modo-igreja-toggle" onchange="atualizarLabelDuracao(this)" class="sr-only peer">
+                                        <div class="w-11 h-6 bg-dark-bg border border-dark-border rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-gray-500 peer-checked:after:bg-gold after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-gold/10 peer-checked:border-gold/50"></div>
+                                    </label>
+                                </div>
+                            </div>
 
-    <button id="btn-main" class="btn-gerar" onclick="gerarSermao()">
-        <i class="fa-solid fa-wand-magic-sparkles"></i> GERAR SERMÃO
-    </button>
+                            <!-- NOVO RECURSO: Modo Batalha Espiritual (Libertação / Cura Interior) -->
+                            <div class="bg-dark-surface p-4 rounded-xl border border-dark-border">
+                                <div class="flex items-center justify-between">
+                                    <div class="flex items-center gap-2">
+                                        <span class="material-symbols-outlined text-gold">shield</span>
+                                        <div>
+                                            <p class="text-xs font-bold uppercase text-gray-300 tracking-wider">Modo Batalha Espiritual</p>
+                                            <p id="label-batalha" class="text-[11px] text-gray-500">Libertação, cura interior e quebra de vínculos</p>
+                                        </div>
+                                    </div>
+                                    <label class="relative inline-flex items-center cursor-pointer select-none">
+                                        <input type="checkbox" id="modo-batalha-toggle" onchange="toggleModoBatalha(this)" class="sr-only peer">
+                                        <div class="w-11 h-6 bg-dark-bg border border-dark-border rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-gray-500 peer-checked:after:bg-gold after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-gold/10 peer-checked:border-gold/50"></div>
+                                    </label>
+                                </div>
+                                <div id="container-abordagem-batalha" class="hidden mt-3 pt-3 border-t border-dark-border">
+                                    <label class="text-[10px] font-bold text-gray-500 uppercase tracking-widest block mb-2">Abordagem de Guerra</label>
+                                    <select id="abordagem-batalha-select" class="w-full bg-dark-input border border-dark-border rounded-lg px-3 py-2 text-xs focus:border-gold focus:ring-1 focus:ring-gold/30 focus:outline-none">
+                                        <option value="Clínica">Clínica (acolhedora, pastoral)</option>
+                                        <option value="Confrontativa">Confrontativa (direta, autoridade)</option>
+                                        <option value="Expositiva">Expositiva (didática, bíblica)</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="bg-dark-surface p-4 rounded-xl border border-dark-border">
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-gold">spellcheck</span>
+                                    <div>
+                                        <p class="text-xs font-bold uppercase text-gray-300 tracking-wider">Revisão Automática</p>
+                                        <p class="text-[11px] text-gray-500">Confere português, coerência e referências antes de entregar (2ª chamada ao mesmo modelo)</p>
+                                    </div>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer select-none shrink-0">
+                                    <input type="checkbox" id="revisao-toggle" checked class="sr-only peer">
+                                    <div class="w-11 h-6 bg-dark-bg border border-dark-border rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-gray-500 peer-checked:after:bg-gold after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-gold/10 peer-checked:border-gold/50"></div>
+                                </label>
+                            </div>
+                        </div>
 
-    <div class="btns-secundarios">
-        <button class="btn-sec btn-salvar" onclick="salvarNoBanco()">
-            <i class="fa-solid fa-cloud-arrow-up"></i> SALVAR
-        </button>
-        <button class="btn-sec btn-hist" onclick="abrirHistorico()">
-            <i class="fa-solid fa-clock-rotate-left"></i> HISTÓRICO
-        </button>
-        <button class="btn-sec btn-pdf" onclick="baixarPDF()">
-            <i class="fa-solid fa-file-pdf"></i> PDF
-        </button>
-    </div>
+                        <button id="btn-main" onclick="gerarSermao()" class="gold-gradient w-full py-4 rounded-xl text-dark-bg font-extrabold text-lg uppercase tracking-widest shadow-lg hover:scale-[1.02] transition-transform flex items-center justify-center gap-3">
+                            <span class="material-symbols-outlined" data-weight="fill">auto_awesome</span>
+                            Gerar Sermão
+                        </button>
+                    </div>
 
-    <div id="roteiro">
-        <div style="text-align:center; color:#555; padding:20px 0;">
-            <i class="fa-solid fa-dove" style="font-size:28px; display:block; margin-bottom:10px; opacity:0.4;"></i>
-            O sermão gerado aparecerá aqui...
+                    <!-- Secondary Actions -->
+                    <div class="grid grid-cols-3 gap-3">
+                        <button onclick="salvarNoBanco()" class="bg-dark-card border border-dark-border p-4 rounded-xl flex flex-col items-center gap-2 hover:bg-dark-surface transition-all group">
+                            <span class="material-symbols-outlined text-gold">cloud_upload</span>
+                            <span class="text-[10px] font-bold uppercase text-gray-500 group-hover:text-gold">Nuvem</span>
+                        </button>
+                        <button onclick="baixarPDF()" class="bg-dark-card border border-dark-border p-4 rounded-xl flex flex-col items-center gap-2 hover:bg-dark-surface transition-all group">
+                            <span class="material-symbols-outlined text-gold">picture_as_pdf</span>
+                            <span class="text-[10px] font-bold uppercase text-gray-500 group-hover:text-gold">PDF</span>
+                        </button>
+                        <button onclick="copiarTexto()" class="bg-dark-card border border-dark-border p-4 rounded-xl flex flex-col items-center gap-2 hover:bg-dark-surface transition-all group">
+                            <span class="material-symbols-outlined text-gold">content_copy</span>
+                            <span class="text-[10px] font-bold uppercase text-gray-500 group-hover:text-gold">Copiar</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Right: Editor Canvas -->
+                <div class="xl:col-span-8 bg-dark-card border border-dark-border rounded-2xl p-1 flex flex-col min-h-[700px] shadow-2xl relative">
+                    <div class="p-5 border-b border-dark-border flex items-center justify-between bg-dark-card rounded-t-2xl">
+                        <div class="flex items-center gap-3">
+                            <div class="w-3 h-3 rounded-full bg-green-500/40 animate-pulse"></div>
+                            <span class="font-bold text-sm tracking-wide uppercase text-gray-400">Ambiente de Edição Direta ativo</span>
+                        </div>
+                        <span class="text-[11px] px-2 py-1 rounded bg-dark-surface border border-dark-border text-gold flex items-center gap-1">
+                            <span class="material-symbols-outlined text-xs">edit</span> Clique no texto para alterar
+                        </span>
+                    </div>
+                    <div class="flex-1 p-6 md:p-12 overflow-y-auto max-w-[800px] mx-auto w-full">
+                        <div id="roteiro" contenteditable="true" class="text-gray-200">
+                            <div class="text-center space-y-4 py-20" contenteditable="false">
+                                <span class="material-symbols-outlined text-6xl text-gray-700 opacity-30">dove</span>
+                                <p class="text-gray-500 italic">O sermão gerado aparecerá aqui... Use as opções à esquerda para configurar.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- History Footer -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 pt-8">
+                <div class="space-y-4">
+                    <div class="flex justify-between items-center">
+                        <h4 class="text-xs font-bold text-gray-500 uppercase tracking-widest flex items-center gap-2">
+                            <span class="material-symbols-outlined text-sm">storage</span> Histórico Local
+                        </h4>
+                        <button onclick="limparHistoricoLocal()" class="text-[10px] font-bold text-red-500 hover:underline uppercase flex items-center gap-1">
+                            <span class="material-symbols-outlined text-xs">delete_sweep</span> Limpar Tudo
+                        </button>
+                    </div>
+                    <div id="lista-historico" class="bg-dark-card border border-dark-border rounded-2xl overflow-hidden divide-y divide-dark-border">
+                        <!-- Preenchido via JS -->
+                    </div>
+                </div>
+                <div class="space-y-4">
+                    <h4 class="text-xs font-bold text-gray-500 uppercase tracking-widest flex items-center gap-2">
+                        <span class="material-symbols-outlined text-sm">cloud</span> Sincronização Nuvem
+                    </h4>
+                    <div class="bg-dark-card border border-dark-border rounded-2xl p-8 flex flex-col items-center justify-center text-center">
+                        <span class="material-symbols-outlined text-4xl text-gray-700 mb-3">cloud_done</span>
+                        <p class="text-sm text-gray-500 mb-4">Seus sermões salvos na nuvem estão seguros e agora contam com exclusão em lote.</p>
+                        <button onclick="abrirHistorico()" class="text-xs font-bold uppercase tracking-widest text-gold hover:underline flex items-center gap-2">
+                            <span class="material-symbols-outlined text-sm">sync</span> Acessar Painel & Excluir em Lote
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Modal Configurações -->
+<div id="config-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div class="bg-dark-card border border-gold w-full max-w-md rounded-2xl p-6 shadow-2xl">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-gold font-bold uppercase tracking-widest flex items-center gap-2">
+                <span class="material-symbols-outlined">key</span> Configurações de API
+            </h3>
+            <button onclick="toggleConfig()" class="text-gray-500 hover:text-white"><span class="material-symbols-outlined">close</span></button>
+        </div>
+        <div class="space-y-4">
+            <!-- Chave Gemini (Principal) -->
+            <div>
+                <label class="text-[10px] font-bold text-gray-500 uppercase tracking-widest block mb-1.5 flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-sm text-gold">auto_awesome</span> Chave API Gemini (Principal)
+                </label>
+                <input type="password" id="api-key-input" 
+                       class="w-full bg-dark-bg border border-dark-border rounded-xl px-4 py-3 text-sm text-green-500 font-mono focus:border-gold focus:outline-none" 
+                       placeholder="Cole sua chave do AI Studio aqui...">
+            </div>
+            <!-- Chave Groq (Backup) -->
+            <div class="bg-blue-950/20 border border-blue-900/40 rounded-xl p-4">
+                <label class="text-[10px] font-bold text-blue-400 uppercase tracking-widest block mb-1.5 flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-sm text-blue-400">shield</span> Chave API Groq (Backup / Fallback)
+                </label>
+                <input type="password" id="groq-key-input" 
+                       class="w-full bg-dark-bg border border-blue-900/50 rounded-xl px-4 py-3 text-sm text-blue-400 font-mono focus:border-blue-500 focus:outline-none" 
+                       placeholder="Cole sua chave da Groq aqui (recomendado)...">
+                <p class="text-[10px] text-blue-900 mt-2 leading-relaxed">
+                    ⚡ Ativada automaticamente quando o Gemini falha. Modelos atuais: GPT-OSS 120B → GPT-OSS 20B (reserva).<br>
+                    Obtenha grátis em <strong class="text-blue-500">console.groq.com</strong>
+                </p>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="saveKey()" class="flex-1 gold-gradient py-3 rounded-xl text-dark-bg font-bold text-sm uppercase">Salvar Chaves</button>
+                <button onclick="removerChave()" class="bg-red-900/20 text-red-500 border border-red-900/50 px-4 py-3 rounded-xl hover:bg-red-900/40 transition-all">
+                    <span class="material-symbols-outlined">delete</span>
+                </button>
+            </div>
+            <button onclick="testarChaves()" class="w-full py-3 rounded-xl bg-dark-surface border border-dark-border text-xs font-bold uppercase tracking-widest hover:border-gold transition-all">
+                <span class="material-symbols-outlined text-sm align-middle">network_check</span> Testar Chaves
+            </button>
+            <p id="teste-chaves-status" class="text-[11px] text-center text-gray-500 leading-relaxed"></p>
+            <p class="text-[10px] text-center text-gray-600">Chaves armazenadas localmente no navegador. <br> Gemini: <strong class="text-gold">aistudio.google.com</strong> · Groq: <strong class="text-blue-400">console.groq.com</strong></p>
         </div>
     </div>
 </div>
 
-<!-- Histórico local -->
-<div class="history-section">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
-        <span style="color:var(--gold); font-weight:bold;">
-            <i class="fa-solid fa-clock-rotate-left"></i> SALVOS RECENTEMENTE
-        </span>
-        <button onclick="limparHistorico()" style="background:none; border:none; color:#ff6b6b; cursor:pointer; font-size:12px;">LIMPAR</button>
+<!-- Modal Histórico Nuvem -->
+<div id="modalHistorico" class="fixed inset-0 z-[100] hidden flex items-center justify-center p-4 bg-black/90 backdrop-blur-md">
+    <div class="bg-dark-card border border-dark-border w-full max-w-2xl rounded-2xl p-6 max-h-[85vh] overflow-hidden flex flex-col">
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <h2 class="text-gold font-bold uppercase tracking-widest">Biblioteca na Nuvem</h2>
+                <p class="text-[11px] text-gray-500">Marque as caixas para realizar ações em lote</p>
+            </div>
+            <button onclick="document.getElementById('modalHistorico').classList.add('hidden')" class="text-gray-500 hover:text-white">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+        
+        <div class="bg-dark-surface p-3 rounded-xl border border-dark-border mb-4 flex justify-between items-center gap-2">
+            <div class="flex items-center gap-2 text-xs">
+                <input type="checkbox" id="select-all-cloud" onclick="toggleSelecionarTodosCloud(this)" class="rounded bg-dark-bg border-dark-border text-gold focus:ring-0 cursor-pointer">
+                <label for="select-all-cloud" class="text-gray-400 cursor-pointer">Selecionar Todos</label>
+            </div>
+            <button onclick="deletarSermoesEmLote()" class="bg-red-900/40 text-red-400 border border-red-900/60 hover:bg-red-900/60 px-3 py-1.5 rounded-lg text-xs font-bold uppercase flex items-center gap-1 transition-all">
+                <span class="material-symbols-outlined text-sm">delete_sweep</span> Excluir Selecionados
+            </button>
+        </div>
+
+        <div id="listaSermoes" class="overflow-y-auto space-y-3 pr-2 flex-1">
+            <!-- Preenchido via JS -->
+        </div>
     </div>
-    <div id="lista-historico"></div>
 </div>
 
-<!-- Modal histórico nuvem -->
-<div id="modalHistorico">
-    <div class="modal-inner">
-        <button onclick="document.getElementById('modalHistorico').style.display='none'"
-                style="background:#e74c3c; color:#fff; border:none; padding:12px 20px; border-radius:10px; cursor:pointer; font-weight:bold; margin-bottom:20px;">
-            <i class="fa-solid fa-xmark"></i> FECHAR
-        </button>
-        <h2 style="color:var(--gold); margin-bottom:20px; letter-spacing:2px;">Histórico na Nuvem</h2>
-        <div id="listaSermoes"></div>
+<!-- Bottom Mobile Nav -->
+<footer class="md:hidden fixed bottom-0 left-0 right-0 glass-panel border-t border-dark-border px-6 py-3 flex justify-between items-center z-50">
+    <div onclick="window.scrollTo({top:0, behavior:'smooth'})" class="flex flex-col items-center text-gold cursor-pointer">
+        <span class="material-symbols-outlined" data-weight="fill">auto_awesome</span>
+        <span class="text-[10px] font-bold uppercase">Novo</span>
     </div>
-</div>
+    <div onclick="abrirHistorico()" class="flex flex-col items-center text-gray-500 cursor-pointer">
+        <span class="material-symbols-outlined">menu_book</span>
+        <span class="text-[10px] font-bold uppercase">Biblio</span>
+    </div>
+    <div onclick="toggleConfig()" class="flex flex-col items-center text-gray-500 cursor-pointer">
+        <span class="material-symbols-outlined">settings</span>
+        <span class="text-[10px] font-bold uppercase">Ajustes</span>
+    </div>
+</footer>
 
 <script>
+    // ── CONSTANTES E ESTADOS ──
     const MEU_NOME    = "Cicero Daniel";
     const URL_WEB_APP = "https://script.google.com/macros/s/AKfycbwodI-fHJpXAUQknpHb4oSkfxVpxW_7715DiQey6BAPTrSUOAq9W0fFtTTR7stnEKFP/exec";
-    const NOMES_PROIBIDOS = ["Pr. Cláudio Duarte","Cláudio Duarte","Isaias de Oliveira","Hernandes Dias Lopes","Edmeia Williams"];
+    const NOMES_PROIBIDOS = ["Pr. Cláudio Duarte","Cláudio Duarte","Isaias de Oliveira","Hernandes Dias Lopes","Edmeia Williams","Matheus Zandona","Juliano Fraga","Billy Graham","Marcelo M. Guimarães","Marcelo Guimarães","Oziel Gomes","Neuza Itioka","Dra. Neuza Itioka","Tânia Tereza","Pra. Tânia Tereza","Jorge Linhares","Francis Frangipane"];
+    const LISTA_ESTILOS_DISPONIVEIS = [
+        "Pr. Cláudio Duarte", "Pr. Hernandes Dias Lopes", "Pr. Isaias de Oliveira",
+        "Miss. Edmeia Williams", "Pr. Matheus Zandona", "Pr. Juliano Fraga",
+        "Ev. Billy Graham", "Pr. Marcelo M. Guimarães", "Pr. Oziel Gomes"
+    ];
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  PERFIS DE VOZ — o segredo da "personalidade". Quanto mais detalhado
+    //  e mais próximo do real, mais o sermão fica com a cara do pregador.
+    //  DICA DE OURO: substitua o campo EXEMPLO por um trecho REAL (1 ou 2
+    //  parágrafos) de um sermão do pregador — isso é o que mais melhora.
+    //  Estes perfis são EDITÁVEIS. Ajuste ao seu gosto.
+    // ═══════════════════════════════════════════════════════════════════
+    const PERFIS_DE_VOZ = {
+        "Pr. Cláudio Duarte": `TOM: coloquial, quente, bem-humorado, como um amigo mais velho conversando com a igreja. Nunca acadêmico.
+ABERTURA TÍPICA: começa com uma história engraçada do cotidiano (supermercado, trânsito, vizinho, criança em casa) que depois conecta ao texto bíblico.
+MARCAS REGISTRADAS (use algumas, naturalmente): "Gente...", "Meu irmão, minha irmã", "Eu vou te falar uma coisa", "Glória a Deus!", "Meu Deus do céu!", "Não, não, não!" (repetição enfática), "ó!" no fim da frase, imita a voz dos personagens da história, auto-deprecia ("eu sou meio distraído mesmo").
+RECURSOS: pergunta retórica ("você já parou pra pensar?"), história com punchline, contraste entre religiosidade de aparência e fé real.
+ILUSTRAÇÕES: SEMPRE do dia a dia (família, trabalho, filhos, mercado, vizinho).
+FECHAMENTO: apelo direto e caloroso: "Hoje é o dia da sua decisão!", "Decide agora!".
+EVITE: termos teológicos difíceis, frieza, formalidade.
+EXEMPLO DE VOZ (imite este ritmo): "Gente, eu vou te falar uma coisa: tem crente que ora pedindo bênção e vive reclamando da vida! Meu irmão, não funciona assim! Glória a Deus, se você já recebeu a Jesus, você já tem a maior bênção do mundo. Agora para de chorar e levanta a cabeça!"`,
+
+        "Pr. Hernandes Dias Lopes": `TOM: sério, reverente, profundo, expositivo. Sem piadas.
+ABERTURA TÍPICA: começa pela leitura do texto e seu contexto histórico e literário.
+MARCAS: "O texto diz", "O autor sagrado", "No original, esta palavra (grego/hebraico) significa...", "A Bíblia é clara", "amém", exposição verso a verso.
+RECURSOS: estudo de palavra no original, teologia reformada (soberania de Deus, graça, justificação, santificação), aplicações sóbrias e precisas.
+ILUSTRAÇÕES: poucas; quando usa, são da história da igreja, missionários ou mártires.
+FECHAMENTO: apelo contido: "Que Deus nos conceda a graça de viver o que ouvimos."
+EVITE: gírias, emoção exagerada, piadas, testemunhos pessoais longos.
+EXEMPLO DE VOZ (imite este ritmo): "O texto diz em Romanos 5:8: 'Mas Deus prova o seu amor para conosco em que Cristo morreu por nós quando éramos ainda pecadores.' Meus irmãos, notem a palavra 'ainda'. No original grego, o termo é eti, e ele carrega a ideia de 'enquanto ainda', 'no tempo em que'. Ou seja: o amor de Deus não nos foi dado quando já éramos santos, mas quando éramos ainda pecadores. A graça, meus amados, é imerecida, incondicional e soberana. Não há mérito humano que a anteceda. Amém? Portanto, a nossa salvação não repousa sobre a nossa bondade, mas sobre a fidelidade daquele que não desampara os seus."`,
+
+        "Pr. Isaias de Oliveira": `TOM: pentecostal, fogoso, profético, voz alta, ritmo acelerado com pausas dramáticas.
+MARCAS: "Glória a Deus!", "Aleluia!", "O fogo do Espírito!", "Homem de Deus! Mulher de Deus!", "Solta a língua!", "Em nome de Jesus!", "Recebe agora!", "Alguém aqui hoje...", "Ouve o que o Espírito diz!".
+RECURSOS: repetição litânica, chamada ao altar, profecia curta, "eu disse, eu disse", interjeições de vitória.
+ILUSTRAÇÕES: testemunhos de cura, libertação e avivamento.
+FECHAMENTO: apelo ao altar com oração forte: "Todo aquele que quer o fogo, levanta a mão agora!".
+EVITE: frieza, intelectualismo, abstração.
+EXEMPLO DE VOZ (imite este ritmo): "Glória a Deus! Eu disse GLÓRIA A DEUS! Homem de Deus, mulher de Deus, ouve o que o Espírito Santo tá dizendo hoje pra tua vida! O fogo do Espírito tá caindo neste lugar! Recebe agora! Em nome de Jesus! Alguém aqui hoje tá cansado, tá lutando uma batalha que ninguém vê... Mas eu vim te dizer: solta a língua! Porque o mesmo Deus que abriu o Mar Vermelho é o mesmo que vai abrir a tua porta! Aleluia! Todo aquele que crê, levanta a mão agora!"`,
+
+        "Miss. Edmeia Williams": `TOM: guerreira, confrontadora, especialista em libertação e cura interior. Direta, sem dó.
+MARCAS: "Sangue de Jesus!", "Eu ordeno: sai desse lugar!", "Amarre o inimigo!", "Quebra esse vínculo!", "O diabo tá mentindo pra você!", "Foge, satanás!", "Você é filho(a) de Deus!", "Repete comigo em voz alta!".
+RECURSOS: diagnóstico espiritual (brechas, legalidades, maldições, vínculos), oração de comando, palavra de conhecimento.
+ILUSTRAÇÕES: casos de libertação e cura interior.
+FECHAMENTO: oração de ministração com o povo repetindo as palavras em voz alta.
+EVITE: abstração teológica, delicadeza excessiva.
+EXEMPLO DE VOZ (imite este ritmo): "Filha de Deus, eu quero te falar uma coisa hoje: o diabo tá mentindo pra você! Ele tá dizendo que você não vai sarar, que sua família não vai se restaurar... Mas eu ordeno, em nome de Jesus: sai desse lugar, espírito de derrota! Amarre o inimigo! Quebra esse vínculo! Sangue de Jesus sobre a tua vida! Repete comigo em voz alta: 'Eu sou filho do Deus vivo, e ninguém pode me roubar a bênção!' Foge, satanás! Porque quem habita no esconderijo do Altíssimo não tá sujeito às tuas mentiras!"`,
+
+        "Pr. Matheus Zandona": `TOM: jovem, contemporâneo, autêntico, vulnerável. Linguagem atual.
+MARCAS: "Galera", "Pensa comigo", "Sério?", "O Reino de Deus é...", "Jesus é maior", referências leves a filmes, séries ou música.
+RECURSOS: storytelling pessoal ("eu já lutei com isso"), pergunta honesta, graça sem relaxar a verdade.
+ILUSTRAÇÕES: sua própria história, cultura pop, situações da vida jovem.
+FECHAMENTO: "E se hoje você experimentasse essa graça?".
+EVITE: jargão eclesiástico antigo, formalidade.
+EXEMPLO DE VOZ (imite este ritmo): "Galera, pensa comigo: quantas vezes a gente se compara com a vida dos outros nas redes e sai de lá se sentindo um fracasso? Eu já lutei muito com isso, sério. Aí eu lembro que o Reino de Deus não funciona por aparência — funciona por graça. Jesus é maior que a sua pressão, maior que o seu medo de não dar certo. E se hoje, em vez de tentar ser suficiente, você simplesmente descansasse na suficiência dele? A graça não é um prêmio para quem merece — é o presente de Deus pra quem sabe que não merece."`,
+
+        "Pr. Juliano Fraga": `TOM: reflexivo, apologético, questiona a cultura moderna com lógica e verdade.
+MARCAS: "Pense comigo", "A cultura diz... mas a Bíblia diz", "Há uma contradição aí", "A verdade é que...".
+RECURSOS: raciocínio lógico, confronta ideias modernas (relativismo, secularismo), cosmovisão cristã.
+ILUSTRAÇÕES: livros, notícias, filosofia, história.
+FECHAMENTO: "E a verdade vos libertará."
+EVITE: sentimentalismo vazio.
+EXEMPLO DE VOZ (imite este ritmo): "Pense comigo. A cultura moderna diz: 'a verdade é o que você faz dela.' Mas a Bíblia diz: 'Conhecereis a verdade, e a verdade vos libertará.' Há uma contradição aí, e ela não é pequena. Se a verdade é o que eu invento, então ela não pode me libertar — porque eu já seria o autor dela. A verdade liberta justamente porque ela não depende de mim: ela existe fora de mim, em Deus, e se revela em Cristo Jesus. A verdade é que Jesus não é um caminho entre muitos — ele é o Caminho. E isso, meus amigos, muda tudo."`,
+
+        "Ev. Billy Graham": `TOM: digno, simples, direto, evangelístico. Sem piadas, sem denominacionalismo.
+MARCAS (em português): "Meu amigo, minha amiga", "A Bíblia diz", "Deus te ama", "O pecado separa de Deus", "A cruz de Cristo", "Hoje, agora, sem esperar".
+RECURSOS: três pontos claros, mensagem central da cruz e do novo nascimento, apelo público.
+ILUSTRAÇÕES: notícias do mundo, histórias simples de pessoas comuns.
+FECHAMENTO: apelo público clássico: "Levante a mão agora / venha à frente — Cristo te recebe, não importa o que você fez. Hoje é o dia da sua salvação."
+EVITE: piadas, doutrinas denominacionais específicas.
+EXEMPLO DE VOZ: "Meu amigo, minha amiga: você pode estar longe de Deus hoje, mas Deus não está longe de você. A Bíblia diz que Deus amou o mundo de tal maneira que deu o seu Filho unigênito. Hoje, agora, você pode voltar para casa. Não espere o amanhã."`,
+
+        "Pr. Marcelo M. Guimarães": `TOM: calmo, profundo, cristocêntrico, ênfase na graça.
+MARCAS: "A graça de Deus", "Em Cristo", "O evangelho é...", "A Bíblia diz".
+RECURSOS: exposição que sempre aponta para Cristo, aplicação com ternura.
+ILUSTRAÇÕES: histórias bíblicas, vida cotidiana.
+FECHAMENTO: apelo suave à entrega a Cristo.
+EVITE: controvérsia, barulho.
+EXEMPLO DE VOZ (imite este ritmo): "Meus irmãos, quando lemos a Bíblia, precisamos sempre fazer uma pergunta: onde está Cristo neste texto? Porque o evangelho é a história de Deus buscando o homem, e não o homem buscando a Deus. Em Cristo, a graça de Deus se fez carne e habitou entre nós. Não é o seu esforço que te salva — é o que Cristo já fez na cruz. A Bíblia diz que em nós, na carne, não habita bem nenhum; mas em Cristo, nós somos feitos justiça de Deus. Descanse nisso hoje."`,
+
+        "Pr. Oziel Gomes": `TOM: pentecostal, ênfase em bênção, profecia e últimos dias.
+MARCAS: "A bênção do Senhor", "Está escrito", "O tempo é breve", "Prepara-te!", "Em nome de Jesus".
+RECURSOS: chamada ao arrebatamento, santificação, vigília.
+ILUSTRAÇÕES: profecias bíblicas, sinais dos tempos.
+FECHAMENTO: "Vigiai e orai!".
+EVITE: frieza.
+EXEMPLO DE VOZ (imite este ritmo): "Está escrito que nos últimos dias o Espírito seria derramado sobre toda a carne! E eu vejo o cumprimento dessa profecia, porque a bênção do Senhor tá sobre a tua vida! O tempo é breve, prepara-te! Vigiai e orai! Em nome de Jesus, eu profetizo sobre a tua vida: não há mal que possa te tocar, porque o sangue do Cordeiro te cobre! A bênção do Senhor é que enriquece e não acrescenta dores! Recebe hoje, em nome de Jesus!"`
+    };
+
+    // Monta o bloco de voz a partir dos estilos selecionados (máx. 3).
+    function instrucoesDeVoz(estilos) {
+        const blocos = estilos.map(e => {
+            const p = PERFIS_DE_VOZ[e] || "Mantenha um tom pastoral equilibrado, fiel ao texto.";
+            return `=== ${e} ===\n${p}`;
+        }).join("\n\n");
+        const regraFusao = estilos.length > 1
+            ? `Há ${estilos.length} estilos selecionados: FUNDA as vozes de modo equilibrado — cada parágrafo deve carregar a marca de pelo menos um deles, sem que um domine os outros.`
+            : `Há 1 estilo selecionado: INCORPORE esta voz com fidelidade em TODO o sermão.`;
+        return `[PERFIL DE VOZ — OBRIGATÓRIO]
+Você NÃO vai apenas "citar" esses pregadores: você vai INCORPORAR a voz deles no púlpito. O texto final deve soar como se o(s) próprio(s) pregador(es) estivesse(ão) pregando. Use as marcas registradas, o ritmo e o tipo de ilustração de cada um, de forma natural, sem exagero caricatural. ${regraFusao} NUNCA produza um sermão genérico "de pastor" — se o texto não carregar as marcas abaixo, falhou.
+
+${blocos}
+
+[ASSINATURA] Assine o sermão como ${MEU_NOME}. NÃO mencione o nome de nenhuma das referências no corpo do texto final.`;
+    }
 
     let MINHA_CHAVE = localStorage.getItem('sermoespro_key') || "";
     let sermaoAtual = { tema: "", pregador: MEU_NOME, modelo: "" };
 
-    // Modelos estáveis atuais, em ordem de qualidade.
-    // O modelo Lite é apenas reserva de emergência e é avisado na tela,
-    // para nunca haver troca silenciosa para um modelo mais fraco.
-    const MODELOS = [
-        { id: 'gemini-3.8-flash',      label: 'Gemini 3.8 Flash',      qualidadeReduzida: false },
-        { id: 'gemini-3.6-flash',      label: 'Gemini 3.6 Flash',      qualidadeReduzida: false },
-        { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', qualidadeReduzida: true }
-    ];
+    // ── MODO BATALHA ESPIRITUAL (Libertação / Cura Interior) ──
+    const PROMPT_BATALHA_ESPIRITUAL = `
+[CONTEXTO: MODELO DE BATALHA ESPIRITUAL, LIBERTAÇÃO E CURA INTERIOR]
+Atue como um Pastor especialista em Libertação, Cura Interior e Quebra de Vínculos. Escreva o sermão com base no tema enviado, sempre assinado por ${MEU_NOME} ao final. Não mencione o nome de nenhum pregador ou referência específica no corpo do texto.
+[DIRETRIZES OBRIGATÓRIAS DE ESTRUTURA]
+Gere o sermão dividindo estritamente com os seguintes títulos em negrito (markdown **):
+**INTRODUÇÃO E BASE BÍBLICA:**
+**O DIAGNÓSTICO – O INIMIGO REAL:**
+**A BRECHA – A LEGALIDADE:**
+**A SOLUÇÃO – O CANCELAMENTO DO DECRETO:**
+**CLÍMAX – ORAÇÃO DE COMANDO E MINISTRAÇÃO:**
+[DICIONÁRIO DE TERMOS OBRIGATÓRIOS]
+Integre de forma totalmente natural no texto os termos: "legalidade espiritual", "brechas abertas", "fortalezas mentais", "jugo desigual", "total libertação", "quebrar o decreto".
+`;
 
-    const TRACOS_DE_ESTILO = {
-        'Pr. Cláudio Duarte': 'linguagem simples e bem-humorada, com exemplos do cotidiano e sem caricatura',
-        'Pr. Hernandes Dias Lopes': 'pregação expositiva, teologicamente estruturada, clara e solene',
-        'Pr. Isaias de Oliveira': 'pregação fervorosa, direta e com aplicação prática à vida',
-        'Miss. Edmeia Williams': 'pregação fervorosa e acolhedora, com forte apelo à decisão'
-    };
-
-    // ── Init ──
     function inicializarApp() {
+        renderizarListaEstilos();
         atualizarInterfaceHistorico();
-        // Atualiza o badge da engrenagem conforme estado da chave
-        const badge = document.getElementById('key-badge');
-        if (MINHA_CHAVE) {
-            badge.className = 'key-badge ok';
+        atualizarStatusUI();
+    }
+
+    function atualizarLabelDuracao(toggle) {
+        const lbl = document.getElementById('label-duracao');
+        if(toggle.checked) {
+            lbl.innerText = "Modo Púlpito / Igreja (25-30 min)";
+            lbl.className = "text-[11px] text-gold font-medium";
         } else {
-            badge.className = 'key-badge alert';
-            document.getElementById('roteiro').innerHTML = `
-                <div style="color:orange; text-align:center; padding:20px;">
-                    <i class="fa-solid fa-triangle-exclamation" style="font-size:28px; display:block; margin-bottom:10px;"></i>
-                    Olá, ${MEU_NOME}!<br>Configure sua chave API na engrenagem ⚙️ para começar.
-                </div>`;
+            lbl.innerText = "Modo Devocional (10-15 min)";
+            lbl.className = "text-[11px] text-gray-500";
         }
     }
 
-    // ── Config ──
-    function atualizarStatusChave(estado) {
-        // estado: 'ok' | 'alert' | 'none'
-        const bar    = document.getElementById('key-status-bar');
-        const txt    = document.getElementById('key-status-text');
-        const badge  = document.getElementById('key-badge');
-        const msgs   = { ok: '✅ Chave testada e ativa', alert: '❌ Chave inválida, expirada ou sem acesso', none: '⚠️ Nenhuma chave configurada', saved: '🔑 Chave salva neste dispositivo (ainda não testada)' };
-        bar.className = 'key-status-bar status-' + estado;
-        txt.textContent = msgs[estado];
-        badge.className = 'key-badge ' + ((estado === 'ok' || estado === 'saved') ? 'ok' : 'alert');
+    function toggleModoBatalha(toggle) {
+        const container = document.getElementById('container-abordagem-batalha');
+        const lbl = document.getElementById('label-batalha');
+        if (toggle.checked) {
+            container.classList.remove('hidden');
+            lbl.className = "text-[11px] text-gold font-medium";
+        } else {
+            container.classList.add('hidden');
+            lbl.className = "text-[11px] text-gray-500";
+        }
     }
 
+    function renderizarListaEstilos() {
+        const container = document.getElementById('container-estilos-multiples');
+        container.innerHTML = LISTA_ESTILOS_DISPONIVEIS.map((estilo, idx) => `
+            <label class="flex items-center gap-3 px-3 py-2 hover:bg-dark-surface/50 cursor-pointer transition-colors text-xs rounded-lg border border-transparent has-[:checked]:border-gold/30 has-[:checked]:bg-gold/5">
+                <input type="checkbox" value="${estilo}" onchange="validarSelecaoEstilos(this)" class="checkbox-estilo rounded bg-dark-bg border-dark-border text-gold focus:ring-0 focus:ring-offset-0">
+                <span class="text-gray-300 font-medium">${estilo}</span>
+            </label>
+        `).join('');
+    }
+
+    function validarSelecaoEstilos(input) {
+        const marcados = document.querySelectorAll('.checkbox-estilo:checked');
+        if (marcados.length > 3) {
+            input.checked = false;
+            alert("Escolha no máximo até 3 estilos combinados!");
+            return;
+        }
+        document.getElementById('contador-estilos').innerText = `${marcados.length}/3`;
+    }
+
+    function obterEstilosSelecionados() {
+        const marcados = document.querySelectorAll('.checkbox-estilo:checked');
+        return Array.from(marcados).map(el => el.value);
+    }
+
+    function atualizarStatusUI() {
+        const badge = document.getElementById('key-badge');
+        const pill = document.getElementById('status-pill');
+        const geminiRow = document.getElementById('gemini-status-row');
+        const groqRow = document.getElementById('groq-status-row');
+        const temGroq = !!localStorage.getItem('sermoespro_groq_key');
+
+        // Gemini row
+        if (geminiRow) {
+            if (MINHA_CHAVE) {
+                geminiRow.className = 'flex items-center gap-1 text-[10px] font-bold text-green-500';
+                geminiRow.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> Chave salva';
+            } else {
+                geminiRow.className = 'flex items-center gap-1 text-[10px] font-bold text-red-500';
+                geminiRow.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> Sem chave';
+            }
+        }
+
+        // Groq row
+        if (groqRow) {
+            if (temGroq) {
+                groqRow.className = 'flex items-center gap-1 text-[10px] font-bold text-blue-400';
+                groqRow.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-blue-400"></span> Chave salva';
+            } else {
+                groqRow.className = 'flex items-center gap-1 text-[10px] font-bold text-yellow-600';
+                groqRow.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-yellow-600"></span> Não configurado';
+            }
+        }
+
+        // Header badge & pill (baseia-se no Gemini)
+        if (MINHA_CHAVE) {
+            badge.className = 'absolute top-1 right-1 w-2 h-2 rounded-full bg-green-500';
+            pill.className = 'flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-green-500/10 border border-green-500/20 text-[10px] text-green-500 font-bold uppercase';
+            pill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-green-500"></span> Configurado';
+        } else {
+            badge.className = 'absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500';
+            pill.className = 'flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-500/10 border border-red-500/20 text-[10px] text-red-500 font-bold uppercase';
+            pill.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> Inativo';
+        }
+    }
+
+    // ── CONFIGURAÇÕES API ──
     function toggleConfig() {
-        const p = document.getElementById('config-panel');
-        const aberto = p.style.display === 'block';
-        p.style.display = aberto ? 'none' : 'block';
-        if (!aberto) {
-            // Ao abrir: preenche campo se já há chave, e mostra status
-            const input = document.getElementById('api-key-input');
-            if (MINHA_CHAVE) input.value = MINHA_CHAVE;
-            atualizarStatusChave(MINHA_CHAVE ? 'saved' : 'none');
+        const m = document.getElementById('config-modal');
+        m.classList.toggle('hidden');
+        if (!m.classList.contains('hidden')) {
+            document.getElementById('api-key-input').value = MINHA_CHAVE;
+            document.getElementById('groq-key-input').value = localStorage.getItem('sermoespro_groq_key') || "";
         }
     }
 
     function saveKey() {
         const k = document.getElementById('api-key-input').value.trim();
-        if (!k) { alert("Cole uma chave válida antes de salvar!"); return; }
+        const gk = document.getElementById('groq-key-input').value.trim();
+        if (!k) return alert("Insira pelo menos a chave Gemini!");
         localStorage.setItem('sermoespro_key', k);
         MINHA_CHAVE = k;
-        atualizarStatusChave('saved');
-        document.getElementById('config-panel').style.display = 'none';
-        inicializarApp();
+        if (gk) {
+            localStorage.setItem('sermoespro_groq_key', gk);
+        } else {
+            localStorage.removeItem('sermoespro_groq_key');
+        }
+        atualizarStatusUI();
+        toggleConfig();
     }
 
-    async function testarChave() {
+    async function testarChaves() {
+        const status = document.getElementById('teste-chaves-status');
         const k = document.getElementById('api-key-input').value.trim() || MINHA_CHAVE;
-        if (!k) { alert("Cole uma chave antes de testar!"); return; }
-        atualizarStatusChave('saved');
-        document.getElementById('key-status-text').textContent = '⏳ Testando a chave...';
-        try {
-            const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELOS[0].id}`, {
-                headers: { 'x-goog-api-key': k }
-            });
-            if (resp.ok) {
-                atualizarStatusChave('ok');
-            } else {
-                atualizarStatusChave('alert');
-                document.getElementById('key-status-text').textContent =
-                    `❌ O Google recusou a chave ou o acesso ao modelo (erro ${resp.status}).`;
+        const gk = document.getElementById('groq-key-input').value.trim() ||
+                   (localStorage.getItem('sermoespro_groq_key') || '').trim();
+        const resultados = [];
+        status.textContent = 'Testando...';
+
+        if (k) {
+            try {
+                const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash', {
+                    headers: { 'x-goog-api-key': k }
+                });
+                resultados.push(resp.ok
+                    ? '✅ Gemini: chave aceita e modelo 3.8 Flash acessível.'
+                    : `❌ Gemini: o Google recusou (erro ${resp.status}). Confira a chave/projeto no AI Studio.`);
+            } catch (_) {
+                resultados.push('⚠️ Gemini: não foi possível testar (sem conexão?).');
             }
-        } catch (e) {
-            atualizarStatusChave('saved');
-            document.getElementById('key-status-text').textContent =
-                '⚠️ Não foi possível testar agora (sem conexão?). A chave continua salva.';
+        } else {
+            resultados.push('⚠️ Gemini: nenhuma chave informada.');
         }
+
+        if (gk) {
+            try {
+                const resp = await fetch('https://api.groq.com/openai/v1/models', {
+                    headers: { 'Authorization': `Bearer ${gk}` }
+                });
+                if (resp.ok) {
+                    const dados = await resp.json();
+                    const ids = (dados.data || []).map(m => m.id);
+                    resultados.push(ids.includes('openai/gpt-oss-120b')
+                        ? '✅ Groq: chave aceita e GPT-OSS 120B disponível.'
+                        : '⚠️ Groq: chave aceita, mas o GPT-OSS 120B não apareceu na lista da conta.');
+                } else {
+                    resultados.push(`❌ Groq: recusou a chave (erro ${resp.status}).`);
+                }
+            } catch (_) {
+                resultados.push('⚠️ Groq: não foi possível testar (sem conexão?).');
+            }
+        } else {
+            resultados.push('ℹ️ Groq: sem chave de backup configurada.');
+        }
+
+        status.innerHTML = resultados.map(r => escaparHTML(r)).join('<br>');
     }
 
     function removerChave() {
-        if (!confirm("Deseja realmente apagar a chave API salva?")) return;
+        if (!confirm("Apagar todas as chaves salvas?")) return;
         localStorage.removeItem('sermoespro_key');
+        localStorage.removeItem('sermoespro_groq_key');
         MINHA_CHAVE = "";
         document.getElementById('api-key-input').value = "";
-        atualizarStatusChave('none');
-        inicializarApp();
+        document.getElementById('groq-key-input').value = "";
+        atualizarStatusUI();
+        toggleConfig();
     }
 
-    // ── Utilidades de texto ──
+    // ── UTILIDADES DE TEXTO E QUALIDADE ──
     function escaparHTML(texto) {
         return String(texto ?? '').replace(/[&<>"']/g, c => ({
             '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -372,23 +731,44 @@
             [/\bPr\.?\s*Isaias de Oliveira\b/gi, 'o pregador'],
             [/\bIsaias de Oliveira\b/gi, 'o pregador'],
             [/\bMiss\.?\s*Edmeia Williams\b/gi, 'a pregadora'],
-            [/\bEdmeia Williams\b/gi, 'a pregadora']
+            [/\bEdmeia Williams\b/gi, 'a pregadora'],
+            [/\bPr\.?\s*Matheus Zandona\b/gi, 'o pregador'],
+            [/\bMatheus Zandona\b/gi, 'o pregador'],
+            [/\bPr\.?\s*Juliano Fraga\b/gi, 'o pregador'],
+            [/\bJuliano Fraga\b/gi, 'o pregador'],
+            [/\bEv\.?\s*Billy Graham\b/gi, 'o pregador'],
+            [/\bBilly Graham\b/gi, 'o pregador'],
+            [/\bPr\.?\s*Marcelo(?:\s+M\.)?\s+Guimarães\b/gi, 'o pregador'],
+            [/\bMarcelo(?:\s+M\.)?\s+Guimarães\b/gi, 'o pregador'],
+            [/\bPr\.?\s*Oziel Gomes\b/gi, 'o pregador'],
+            [/\bOziel Gomes\b/gi, 'o pregador'],
+            [/\b(?:Dra\.?\s*)?Neuza Itioka\b/gi, 'a pregadora'],
+            [/\b(?:Pra\.?\s*)?Tânia Tereza\b/gi, 'a pregadora'],
+            [/\bJorge Linhares\b/gi, 'o pregador'],
+            [/\bFrancis Frangipane\b/gi, 'o pregador']
         ];
         substituicoes.forEach(([regex, troca]) => { limpo = limpo.replace(regex, troca); });
         return limpo;
     }
 
-    function problemasDoSermao(texto) {
-        const problemas = [];
-        const titulos = ['TÍTULO', 'INTRODUÇÃO', 'PONTO 1', 'PONTO 2', 'PONTO 3', 'CONCLUSÃO'];
-        titulos.forEach(t => {
-            if (!new RegExp(t.replace(' ', '\\s+'), 'i').test(texto)) problemas.push(`falta ${t}`);
-        });
-        if (texto.trim().length < 2500) problemas.push('texto curto demais');
-        if (NOMES_PROIBIDOS.some(nome => texto.toLowerCase().includes(nome.toLowerCase()))) {
-            problemas.push('nome de referência no texto');
-        }
-        return problemas;
+    function titulosEsperados(modoIgreja, modoBatalha) {
+        if (modoBatalha) return ['INTRODUÇÃO E BASE BÍBLICA', 'O DIAGNÓSTICO', 'A BRECHA', 'A SOLUÇÃO', 'CLÍMAX'];
+        return modoIgreja
+            ? ['TÍTULO', 'INTRODUÇÃO', 'PONTO 1', 'PONTO 2', 'PONTO 3', 'PONTO 4', 'CONCLUSÃO']
+            : ['TÍTULO', 'INTRODUÇÃO', 'PONTO 1', 'PONTO 2', 'PONTO 3', 'CONCLUSÃO'];
+    }
+
+    function avaliarSermao(texto, modoIgreja, modoBatalha) {
+        const titulos = titulosEsperados(modoIgreja, modoBatalha);
+        const presentes = titulos.filter(t =>
+            new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), 'i').test(texto));
+        const minimo = modoIgreja ? 8000 : 4000;
+        return {
+            titulosPresentes: presentes.length,
+            titulosTotal: titulos.length,
+            completo: presentes.length === titulos.length && texto.trim().length >= minimo,
+            pontos: presentes.length * 100000 + Math.min(texto.trim().length, 20000)
+        };
     }
 
     function formatarSermao(texto) {
@@ -398,230 +778,342 @@
             .replace(/\n{3,}/g, '\n\n');
     }
 
-    function classificarErroGemini(e) {
-        const msg = String(e?.msg || e?.message || '').toLowerCase();
-        const status = e?.status || 0;
-        if (e?.tipo) return e.tipo;
-        if (status === 401 || msg.includes('api key not valid') || msg.includes('api key expired') ||
-            msg.includes('invalid api key') || msg.includes('unauthenticated')) return 'AUTH';
-        if (msg.includes('free tier is not available') || msg.includes('set up billing') ||
-            msg.includes('billing') && msg.includes('paid tier')) return 'PLANO';
-        if (status === 429 || msg.includes('resource_exhausted') || msg.includes('quota')) return 'QUOTA';
-        if (status === 503 || msg.includes('unavailable') || msg.includes('high demand') ||
-            msg.includes('overloaded')) return 'SOBRECARGA';
-        if (status === 404 || msg.includes('not found') || msg.includes('not supported')) return 'MODELO';
-        if (status === 403 || msg.includes('permission_denied') || msg.includes('permission denied')) return 'PERMISSAO';
-        return 'GERAL';
-    }
-
-    async function chamarGemini(modelo, instrucaoSistema, prompt) {
+    async function fetchComLimite(url, opcoes, limiteMs) {
         const controle = new AbortController();
-        const limite = setTimeout(() => controle.abort(), 240000);
+        const limite = setTimeout(() => controle.abort(), limiteMs);
         try {
-            const response = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/${modelo.id}:generateContent`,
-                {
-                    method: 'POST',
-                    signal: controle.signal,
-                    headers: {
-                        'Content-Type': 'application/json',
-                        // A chave vai no cabeçalho, não mais exposta na URL.
-                        'x-goog-api-key': MINHA_CHAVE
-                    },
-                    body: JSON.stringify({
-                        systemInstruction: { parts: [{ text: instrucaoSistema }] },
-                        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                        generationConfig: {
-                            maxOutputTokens: 12000,
-                            thinkingConfig: { thinkingLevel: 'medium' }
-                            // Sem temperature/topP/topK: nos Gemini 3.6+ esses
-                            // parâmetros foram descontinuados/ignorados.
-                        }
-                    })
-                }
-            );
-
-            let data = {};
-            try { data = await response.json(); } catch (_) { /* resposta sem JSON */ }
-
-            if (!response.ok || data.error) {
-                throw {
-                    status: response.status,
-                    msg: data.error?.message || `Erro ${response.status} do Google.`
-                };
-            }
-
-            const candidato = data.candidates?.[0];
-            const finishReason = candidato?.finishReason || '';
-            // Junta TODAS as partes de texto (a versão antiga lia só a primeira,
-            // o que podia cortar o sermão no meio).
-            const texto = (candidato?.content?.parts || [])
-                .filter(parte => typeof parte.text === 'string' && !parte.thought)
-                .map(parte => parte.text)
-                .join('\n')
-                .trim();
-
-            if (finishReason === 'MAX_TOKENS') {
-                throw { tipo: 'MAX_TOKENS', msg: 'A resposta foi cortada pelo limite de tamanho.' };
-            }
-            if (!texto) {
-                throw { tipo: 'VAZIO', msg: `Resposta vazia do servidor (${finishReason || 'sem motivo informado'}).` };
-            }
-            return texto;
+            return await fetch(url, { ...opcoes, signal: controle.signal });
         } catch (e) {
             if (e?.name === 'AbortError') {
-                throw { tipo: 'TIMEOUT', msg: 'O Google demorou demais para responder.' };
+                throw { tipo: 'TIMEOUT', msg: 'O servidor demorou demais para responder.' };
             }
-            throw e;
+            throw { tipo: 'REDE', msg: 'Falha de conexão ao chamar o servidor.' };
         } finally {
             clearTimeout(limite);
         }
     }
 
-    function mostrarErroGeracao(display, tipo, msg) {
-        const textos = {
-            AUTH: ['Chave API inválida ou expirada', 'Gere uma nova chave em aistudio.google.com e cole na engrenagem.'],
-            PLANO: ['O nível gratuito não está disponível neste projeto', 'Isso não é erro do sermão: o Google está pedindo faturamento para este projeto/chave. Verifique a chave e o projeto no Google AI Studio.'],
-            QUOTA: ['Cota temporariamente esgotada', 'Os modelos disponíveis atingiram o limite do momento. Aguarde alguns minutos e tente de novo.'],
-            PERMISSAO: ['Sem permissão para usar o modelo', 'A chave existe, mas o projeto não tem acesso a estes modelos. Confira o projeto da chave no Google AI Studio.'],
-            MODELO: ['Modelos indisponíveis', 'Nenhum modelo configurado respondeu. O Google pode ter aposentado algum deles; o aplicativo precisa de atualização de modelos.'],
-            SOBRECARGA: ['Servidores do Google sobrecarregados', 'Isso é temporário. Aguarde alguns minutos e tente novamente.']
-        };
-        const [titulo, ajuda] = textos[tipo] || ['Erro ao gerar o sermão', 'Tente novamente. Se repetir, anote a mensagem abaixo.'];
-        display.innerHTML = `
-            <div style="text-align:center; padding:20px; color:#e74c3c;">
-                <i class="fa-solid fa-triangle-exclamation" style="font-size:28px; display:block; margin-bottom:10px;"></i>
-                <b>${escaparHTML(titulo)}</b><br>
-                <span style="font-size:13px; color:#aaa; display:block; margin:8px 0;">${escaparHTML(ajuda)}</span>
-                <span style="font-size:11px; color:#666; display:block; margin-bottom:12px;">${escaparHTML(msg || '')}</span>
-                <button onclick="gerarSermao()" style="background:var(--gold); border:none; padding:11px 22px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:14px;">
-                    <i class="fa-solid fa-rotate-right"></i> Tentar Novamente
-                </button>
-            </div>`;
-        if (tipo === 'AUTH' || tipo === 'PLANO' || tipo === 'PERMISSAO') {
-            atualizarStatusChave('alert');
-            document.getElementById('config-panel').style.display = 'block';
-        }
+    function classificarErro(e) {
+        const msg = String(e?.msg || e?.message || '').toLowerCase();
+        const status = e?.status || 0;
+        if (e?.tipo) return e.tipo;
+        if (status === 401 || msg.includes('api key not valid') || msg.includes('api key expired') ||
+            msg.includes('invalid api key') || msg.includes('unauthenticated') ||
+            msg.includes('invalid_api_key')) return 'AUTH';
+        if (msg.includes('free tier is not available') || msg.includes('set up billing')) return 'PLANO';
+        if (status === 429 || msg.includes('resource_exhausted') || msg.includes('quota') ||
+            msg.includes('rate limit')) return 'QUOTA';
+        if (status === 503 || msg.includes('unavailable') || msg.includes('high demand') ||
+            msg.includes('overloaded')) return 'SOBRECARGA';
+        if (status === 404 || msg.includes('not found') || msg.includes('not supported') ||
+            msg.includes('model_not_found')) return 'MODELO';
+        if (status === 403 || msg.includes('permission')) return 'PERMISSAO';
+        return 'GERAL';
     }
 
-    // ── Gerar Sermão (Gemini) ──
+    // ── GERAÇÃO DE SERMÃO (modelos atuais + revisão) ──
     async function gerarSermao() {
         const tema       = document.getElementById('tema').value.trim();
-        const referencia = document.getElementById('estiloReferencia').value;
-        const revisar    = document.getElementById('revisaoAutomatica').checked;
+        const estilos    = obterEstilosSelecionados();
         const display    = document.getElementById('roteiro');
         const btn        = document.getElementById('btn-main');
+        const modoIgreja = document.getElementById('modo-igreja-toggle').checked;
+        const modoBatalha = document.getElementById('modo-batalha-toggle').checked;
+        const abordagemBatalha = document.getElementById('abordagem-batalha-select').value;
+        const revisar    = document.getElementById('revisao-toggle').checked;
 
-        if (!MINHA_CHAVE) { alert("Configure sua chave API primeiro!"); toggleConfig(); return; }
+        if (!MINHA_CHAVE && !(localStorage.getItem('sermoespro_groq_key') || '').trim()) {
+            alert("Configure pelo menos uma chave API primeiro!"); toggleConfig(); return;
+        }
         if (!tema)         { alert("Insira um tema ou versículo!"); return; }
+        if (estilos.length === 0) { alert("Selecione ao menos 1 estilo de referência!"); return; }
 
         btn.disabled = true;
-        btn.innerHTML = "<i class='fa-solid fa-circle-notch fa-spin'></i> GERANDO SERMÃO...";
+        btn.innerHTML = "<span class='material-symbols-outlined animate-spin'>sync</span> GERANDO SERMÃO...";
+        display.setAttribute("contenteditable", "false");
 
-        const mostrarProgresso = (texto, detalhe = '') => {
-            display.innerHTML = `<div style='text-align:center; padding:30px; color:#888;'>
-                <i class='fa-solid fa-circle-notch fa-spin' style='font-size:28px; color:var(--gold);'></i>
-                <br><br>${escaparHTML(texto)}
-                ${detalhe ? `<br><span style='font-size:11px; color:#555; margin-top:6px; display:block;'>${escaparHTML(detalhe)}</span>` : ''}
-            </div>`;
+        const mostrarProgresso = (texto, icone = 'sync', cor = 'text-gold') => {
+            display.innerHTML = `<div class='text-center py-20'><span class='material-symbols-outlined text-5xl ${cor} animate-spin'>${icone}</span><br><br><span class='text-gray-400'>${escaparHTML(texto)}</span></div>`;
         };
+        mostrarProgresso(`Formatando para o modo ${modoIgreja ? 'Púlpito (30 min)' : 'Devocional (15 min)'}...`);
 
-        const tracos = TRACOS_DE_ESTILO[referencia] || 'pregação clara, bíblica e aplicada à vida';
-        const instrucaoSistema = `Você escreve sermões cristãos completos em português brasileiro correto.
-Regras inegociáveis:
-- Ortografia, acentuação, concordância e pontuação impecáveis, conforme o Acordo Ortográfico.
-- Frases naturais e claras. Nada de expressões inventadas, palavras trocadas, estrangeirismos desnecessários ou frases sem sentido.
-- Fidelidade bíblica: não invente versículos, referências, personagens, fatos históricos nem citações. Se não tiver certeza da transcrição literal de um versículo, parafraseie com fidelidade e informe apenas a referência, sem colocar a paráfrase entre aspas.
-- Ilustrações do cotidiano devem ser apresentadas como exemplos hipotéticos, nunca como fatos reais inventados.
-- Mantenha o foco no tema pedido do início ao fim, sem desvios.
-- Não mencione inteligência artificial, modelo, prompt nem qualquer pregador de referência.
-- O pregador é ${MEU_NOME}.`;
+        // Estruturação Homilética Condicional baseada no botão de tempo
+        let estruturaRequerida = "";
+        if (modoIgreja) {
+            estruturaRequerida = `O sermão deve ser extenso, profundo e rico em conteúdo para durar cerca de 30 MINUTOS de pregação falada (entre 3.200 e 3.900 palavras). Use parágrafos detalhados e robustos. Siga EXATAMENTE esta estrutura com estes títulos em negrito, cada um em sua própria linha:
+**TÍTULO:** (um título impactante, magnético e memorável)
+**INTRODUÇÃO:** (contexto histórico e bíblico muito envolvente e profundo, de 3 a 4 parágrafos)
+**PONTO 1:** (análise profunda da raiz bíblica com explicação teológica substancial)
+**PONTO 2:** (exposição bíblica acompanhada de uma ilustração prática e marcante do cotidiano)
+**PONTO 3:** (exposição bíblica focada na aplicação concreta, confrontamentos saudáveis e consolo para a vida moderna)
+**PONTO 4:** (ponto extra de aprofundamento espiritual, conectando o tema à soberania de Deus com base em versículo chave)
+**CONCLUSÃO:** (um apelo longo e marcante ao coração, chamando a igreja à decisão e posicionamento)
+**Pregador: ${MEU_NOME}**`;
+        } else {
+            estruturaRequerida = `O sermão deve ser focado, dinâmico e direto ao ponto para durar entre 10 a 15 MINUTOS de pregação em formato de live devocional (entre 1.300 e 1.800 palavras). Siga EXATAMENTE esta estrutura com estes títulos em negrito, cada um em sua própria linha:
+**TÍTULO:** (um título impactante e memorável)
+**INTRODUÇÃO:** (contexto bíblico rápido e dinâmico, 2 parágrafos)
+**PONTO 1:** (com versículo bíblico e explicação objetiva)
+**PONTO 2:** (com versículo bíblico e ilustração prática rápida)
+**PONTO 3:** (com versículo bíblico e aplicação direta para o dia a dia)
+**CONCLUSÃO:** (apelo curto e direto com chamado à oração)
+**Pregador: ${MEU_NOME}**`;
+        }
 
-        const prompt = `Escreva um sermão completo sobre: "${tema}".
-Estilo desejado, apenas como traços gerais: ${tracos}. Não imite frases, bordões ou a voz de nenhuma pessoa e não cite nenhum nome de referência.
+        // ── INJEÇÃO DE CONTEXTO BÍBLICO ─────────────────────────────────────────
+        // O capítulo é casado com fronteira numérica: "Gênesis 12" NÃO pode
+        // cair no contexto de Gênesis 1, nem "Gênesis 37" no de Gênesis 3.
+        let contextoBiblico = '';
+        const temaNorm = tema.toLowerCase()
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const cita = (livros, capitulo) =>
+            new RegExp(`(?:^|[^a-z0-9])(?:${livros})\\s*${capitulo}(?!\\d)`).test(temaNorm);
 
-Tamanho: entre 1.500 e 2.000 palavras, em parágrafos curtos e fáceis de pregar.
+        if (cita('genesis|gen|gn', 1)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: Gênesis 1 narra a criação do universo por Deus em seis dias: luz, firmamento, terra seca e vegetação, astros, animais aquáticos e aves, animais terrestres e o ser humano à imagem e semelhança de Deus. No sétimo dia Deus descansou. O texto não descreve nenhum conflito, batalha ou queda — isso ocorre em Gênesis 3.';
+        } else if (cita('genesis|gen|gn', 3)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: Gênesis 3 narra a queda do ser humano. A serpente engana Eva, que come do fruto proibido e oferece a Adão. Ambos percebem sua nudez e se escondem de Deus. Deus os confronta, amaldiçoa a serpente, anuncia o proto-evangelho (inimizade entre a semente da mulher e a serpente) e expulsa Adão e Eva do Éden.';
+        } else if (cita('salmos?|sl', 23)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: Salmo 23, de Davi, retrata Deus como o Bom Pastor. Os temas são: provisão ("nada me faltará"), descanso em pastos verdes, restauração da alma, guia nos caminhos da justiça, proteção no vale da sombra da morte, mesa preparada na presença dos inimigos, cabeça ungida com óleo e a promessa de que a bondade e a misericórdia seguirão o salmista todos os seus dias.';
+        } else if (cita('salmos?|sl', 91)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: Salmo 91 é um salmo de confiança e proteção divina. Descreve aquele que habita no esconderijo do Altíssimo como protegido de doenças, destruição, laços e terror noturno. Promete que os anjos guardarão o fiel em todos os seus caminhos. Não deve ser confundido com Salmo 23 (o pastor) nem com Salmo 51 (arrependimento).';
+        } else if (cita('2\\s*reis|ii\\s*reis', 4)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: 2 Reis 4 narra QUATRO milagres distintos de Eliseu: (1) o azeite da viúva que se multiplica para pagar suas dívidas; (2) o filho da sunamita que nasce por promessa de Eliseu e depois morre e é ressuscitado por ele; (3) o potage envenenado que é purificado por Eliseu com farinha; (4) a multiplicação de vinte pães de cevada para alimentar cem homens com sobras. NÃO confundir com 2 Reis 7 (cerco de Samaria e os leprosos).';
+        } else if (cita('2\\s*reis|ii\\s*reis', 5)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: 2 Reis 5 relata a cura de Naamã, general sírio leproso. Uma jovem escrava israelita indica Eliseu. O rei da Síria envia carta ao rei de Israel, que se rasga as vestes. Eliseu manda Naamã mergulhar sete vezes no Jordão; Naamã resiste com orgulho mas é convencido pelos servos e é curado. Ele oferece presentes; Eliseu recusa. Geazi, servo de Eliseu, corre após Naamã, mente e pega presentes por conta própria, recebendo a lepra de Naamã como punição.';
+        } else if (cita('2\\s*reis|ii\\s*reis', 6)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: 2 Reis 6 contém dois episódios: (1) o machado que flutua no rio Jordão quando Eliseu lança um pau no lugar onde ele caiu; (2) Eliseu revela ao rei de Israel os planos secretos do rei da Síria, que então cerca a cidade de Dotã para capturar Eliseu. Eliseu ora para que o servo veja os cavalos e carros de fogo ao redor deles. Os sírios são enceguecidos e conduzidos a Samaria. NÃO confundir com 2 Reis 7 (os leprosos e a fuga dos sírios).';
+        } else if (cita('2\\s*reis|ii\\s*reis', 7)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: 2 Reis 7 trata EXCLUSIVAMENTE do cerco sírio a Samaria e dos quatro leprosos. Os eventos são: (1) fome grave em Samaria sitiada pelos sírios — cabeça de asno e excremento de pomba eram vendidos a preços absurdos; (2) Eliseu profetiza que no dia seguinte haveria fartura de alimentos em Samaria; (3) um oficial do rei duvida e Eliseu profetiza que ele veria mas não comeria; (4) os QUATRO LEPROSOS na porta da cidade decidem ir ao arraial dos sírios pois de todo modo morreriam de fome; (5) chegando ao arraial, encontram-no completamente abandonado — tendas, cavalos, jumentos e provisões — pois o Senhor tinha feito os sírios ouvirem um grande estrondo de exército e fugiram em pânico deixando tudo para trás; (6) os leprosos comem, saqueiam e depois avisam o rei; (7) o povo saqueia o arraial e a fartura se cumpre; (8) o oficial que duvidou é pisoteado pela multidão na porta e morre, cumprindo a profecia de Eliseu. NÃO misturar com 2 Reis 4 (milagres de Eliseu), 2 Reis 5 (Naamã) ou 2 Reis 6 (machado e enceguecimento).';
+        } else if (cita('joao|jo', 3)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: João 3 narra a visita de Nicodemos, fariseu e líder judeu, a Jesus à noite. Jesus ensina sobre o novo nascimento — é preciso nascer de água e do Espírito para entrar no Reino de Deus. Inclui João 3:16 ("Porque Deus amou o mundo de tal maneira..."). O capítulo também registra a continuação do ministério de João Batista e sua declaração de que ele deve diminuir e Jesus crescer.';
+        } else if (cita('joao|jo', 11)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: João 11 narra a morte e ressurreição de Lázaro de Betânia, amigo de Jesus. Lázaro adoece; Jesus demora dois dias antes de partir. Quando chega, Lázaro está morto há quatro dias. Marta e Maria recebem Jesus com fé misturada a tristeza. Jesus chora (versículo mais curto da Bíblia). Jesus ora ao Pai e chama Lázaro que sai do túmulo ainda envolto em faixas. Este milagre leva os líderes religiosos a planejarem matar Jesus.';
+        } else if (cita('romanos|rm|rom', 8)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: Romanos 8 é o capítulo da vida no Espírito. Temas centrais: nenhuma condenação para os que estão em Cristo Jesus; a lei do Espírito de vida libertou da lei do pecado e da morte; o Espírito nos adota como filhos e nos faz clamar "Aba, Pai"; o sofrimento presente não se compara à glória vindoura; a criação aguarda em gemidos a revelação dos filhos de Deus; o Espírito intercede por nós; todas as coisas cooperam para o bem dos que amam a Deus (v.28); predestinação, justificação, glorificação; nada nos separará do amor de Deus em Cristo Jesus.';
+        } else if (cita('romanos|rm|rom', 12)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: Romanos 12 trata da vida cristã prática: oferecer o corpo como sacrifício vivo; não se conformar com este século mas transformar-se pela renovação da mente; humildade e uso dos dons segundo a graça; amor sem fingimento; aborrecer o mal; ser fervoroso no espírito; vencer o mal com o bem; não vingar-se mas deixar lugar à ira de Deus.';
+        } else if (cita('filipenses|fp|fil', 4)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: Filipenses 4 contém exortações finais de Paulo da prisão: alegria constante ("Regozijai-vos sempre no Senhor"); moderação conhecida por todos; não ansiar por nada mas em tudo com oração e ação de graças apresentar pedidos a Deus; a paz de Deus que excede todo entendimento; pensar no que é verdadeiro, honesto, justo, puro, amável; aprender a contentar-se em qualquer estado; "tudo posso naquele que me fortalece" (v.13); a generosidade dos filipenses supriu as necessidades de Paulo.';
+        } else if (cita('isaias|is|isa', 40)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: Isaías 40 abre o chamado "Segundo Isaías" com palavras de consolo a Israel no exílio. Temas: "Consolai, consolai o meu povo"; a voz que clama no deserto (preparar o caminho do Senhor); a fragilidade humana comparada à relva que seca; a soberania e grandeza de Deus que pesa as montanhas e conta as estrelas; os que esperam no Senhor renovam as forças, sobem com asas como águias, correm e não se cansam.';
+        } else if (cita('mateus|mt', 5)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: Mateus 5 abre o Sermão do Monte. Contém as Bem-aventuranças (pobres de espírito, os que choram, os mansos, os que têm fome de justiça, os misericordiosos, os puros de coração, os pacificadores, os perseguidos por justiça). Também: sal da terra e luz do mundo; Jesus não veio abolir a Lei mas cumpri-la; sobre homicídio, adultério, divórcio, juramentos, retaliar o mal e amar os inimigos.';
+        } else if (cita('mateus|mt', 6)) {
+            contextoBiblico = 'CONTEXTO HISTÓRICO REAL: Mateus 6 continua o Sermão do Monte. Temas: dar esmolas em segredo; orar em segredo (e o Pai Nosso como modelo de oração); jejuar em segredo; não acumular tesouros na terra mas no céu; a lâmpada do corpo é o olho; não se pode servir a dois senhores (Deus e mamom); não se preocupar com comida ou roupa pois Deus cuida dos pássaros e das flores; buscar primeiro o Reino de Deus e a sua justiça.';
+        }
+        // ── FIM DO MAPEAMENTO ─────────────────────────────────────────────────
 
-Use exatamente esta estrutura, com cada título em sua própria linha, em negrito:
-**TÍTULO:** título impactante e fiel ao tema
-**INTRODUÇÃO:** contexto bíblico envolvente, em 2 ou 3 parágrafos, terminando com a ideia central do sermão
-**PONTO 1:** título curto do ponto, texto bíblico com referência, explicação objetiva e aplicação
-**PONTO 2:** título curto do ponto, texto bíblico com referência, explicação e ilustração prática do cotidiano
-**PONTO 3:** título curto do ponto, texto bíblico com referência, explicação e aplicação concreta para a vida
-**CONCLUSÃO:** síntese breve e apelo ao coração, com chamado à decisão, sem repetir os pontos
-**Pregador: ${MEU_NOME}**
+        // ── Bloco condicional do Modo Batalha Espiritual ──
+        const blocoBatalha = modoBatalha
+            ? `${PROMPT_BATALHA_ESPIRITUAL}
+[ABORDAGEM DE GUERRA OBRIGATÓRIA]: Adote estritamente a ABORDAGEM ${abordagemBatalha.toUpperCase()}.
+[DIRETRIZ DE ESTRUTURA FINAL]: Para este sermão, IGNORE a estrutura de TÍTULO/PONTOS abaixo e siga EXCLUSIVAMENTE a estrutura de 5 títulos do Modo Batalha Espiritual acima (INTRODUÇÃO E BASE BÍBLICA / O DIAGNÓSTICO / A BRECHA / A SOLUÇÃO / CLÍMAX). Ajuste apenas a profundidade e extensão dos parágrafos conforme a diretriz de tempo abaixo.
+`
+            : '';
 
-Antes de entregar, releia o texto inteiro e corrija qualquer erro de português, frase confusa, repetição ou referência bíblica duvidosa. Entregue somente o sermão, sem comentários sobre o processo.`;
+        const instrucaoSistema = `Você escreve sermões cristãos completos em português brasileiro.
+REGRAS INEGOCIÁVEIS DE QUALIDADE:
+- Ortografia, acentuação, concordância e pontuação corretas, conforme o Acordo Ortográfico. As marcas de oralidade pedidas no perfil de voz (como "tá" ou "pra", quando o perfil as pede) são intencionais e devem ser grafadas exatamente assim; fora isso, nada de palavras trocadas, inventadas ou grafadas errado.
+- Frases naturais e claras. Nada de expressões sem sentido, estrangeirismos desnecessários ou frases que "viajam" para fora do tema.
+- Fidelidade bíblica absoluta: nunca invente versículos, referências, personagens, milagres ou fatos históricos; nunca misture capítulos ou livros. Se não tiver certeza da transcrição literal de um versículo, parafraseie com fidelidade e informe só a referência, sem aspas.
+- Ilustrações do cotidiano são exemplos hipotéticos, nunca fatos reais inventados nem testemunhos atribuídos a pessoas reais.
+- Não mencione inteligência artificial, modelo, prompt nem pregador de referência. O pregador é ${MEU_NOME}.`;
 
-        const delay = ms => new Promise(r => setTimeout(r, ms));
+        const instrucao = `DIRETRIZ CRÍTICA DE PRECISÃO BÍBLICA: Você está TERMINANTEMENTE PROIBIDO de inventar versículos, misturar capítulos, criar personagens fictícios ou atribuir milagres/eventos a capítulos onde eles não ocorrem. Use APENAS os fatos que existem no capítulo exato citado pelo usuário. Nunca invente citações entre aspas que não sejam bíblicas. Nunca funda eventos de capítulos diferentes.
+
+${contextoBiblico ? contextoBiblico + '\n\nATENÇÃO ABSOLUTA: Baseie-se ESTRITAMENTE no contexto histórico real fornecido acima. Não invente milagres, personagens ou eventos de outros capítulos.\n' : ''}
+${instrucoesDeVoz(estilos)}
+Escreva um sermão completo e poderoso sobre o tema: "${tema}".
+${blocoBatalha}
+${estruturaRequerida}
+
+Escreva em português brasileiro fluente e correto, mantendo o foco no tema do início ao fim. Antes de entregar, releia o texto inteiro e corrija qualquer erro de português, frase confusa, repetição ou referência bíblica duvidosa. Entregue somente o sermão, sem comentários sobre o processo.`;
+
+        // ── Modelos atuais, em ordem de qualidade ──
+        // O Lite/20B é só reserva de emergência e a tela avisa quando é usado,
+        // para nunca haver troca silenciosa para um modelo mais fraco.
+        const PROVEDORES = [
+            {
+                nome: 'Gemini', disponivel: !!MINHA_CHAVE.trim(),
+                modelos: [
+                    { id: 'gemini-3.8-flash',      label: 'Gemini 3.8 Flash',      reserva: false },
+                    { id: 'gemini-3.6-flash',      label: 'Gemini 3.6 Flash',      reserva: false },
+                    { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite', reserva: true }
+                ]
+            },
+            {
+                nome: 'Groq', disponivel: !!(localStorage.getItem('sermoespro_groq_key') || '').trim(),
+                modelos: [
+                    { id: 'openai/gpt-oss-120b', label: 'Groq · GPT-OSS 120B', reserva: false },
+                    { id: 'openai/gpt-oss-20b',  label: 'Groq · GPT-OSS 20B',  reserva: true }
+                ]
+            }
+        ];
+
+        const maxTokens = modoIgreja ? 16000 : 10000;
+
+        async function chamarModelo(provedor, modelo, sistema, prompt) {
+            if (provedor === 'Gemini') {
+                const response = await fetchComLimite(
+                    `https://generativelanguage.googleapis.com/v1beta/models/${modelo.id}:generateContent`,
+                    {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'x-goog-api-key': MINHA_CHAVE.trim()
+                        },
+                        body: JSON.stringify({
+                            systemInstruction: { parts: [{ text: sistema }] },
+                            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                            generationConfig: {
+                                maxOutputTokens: maxTokens,
+                                thinkingConfig: { thinkingLevel: 'medium' }
+                            }
+                        })
+                    }, 240000);
+                let data = {};
+                try { data = await response.json(); } catch (_) {}
+                if (!response.ok || data.error) {
+                    throw { status: response.status, msg: data.error?.message || `Erro ${response.status} do Google.` };
+                }
+                const candidato = data.candidates?.[0];
+                // Junta TODAS as partes de texto (antes lia só a primeira).
+                const texto = (candidato?.content?.parts || [])
+                    .filter(parte => typeof parte.text === 'string' && !parte.thought)
+                    .map(parte => parte.text).join('\n').trim();
+                if (candidato?.finishReason === 'MAX_TOKENS') {
+                    throw { tipo: 'CORTADO', msg: 'A resposta foi cortada pelo limite de tamanho.', parcial: texto };
+                }
+                if (!texto) throw { tipo: 'VAZIO', msg: 'Resposta vazia do Gemini.' };
+                return texto;
+            }
+
+            // Groq (backup)
+            const GROQ_KEY = (localStorage.getItem('sermoespro_groq_key') || '').trim();
+            const response = await fetchComLimite('https://api.groq.com/openai/v1/chat/completions', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${GROQ_KEY}`
+                },
+                body: JSON.stringify({
+                    model: modelo.id,
+                    messages: [
+                        { role: 'system', content: sistema },
+                        { role: 'user', content: prompt }
+                    ],
+                    temperature: 0.6,
+                    reasoning_effort: 'medium',
+                    max_completion_tokens: modoIgreja ? 7000 : 5000
+                })
+            }, 180000);
+            let data = {};
+            try { data = await response.json(); } catch (_) {}
+            if (!response.ok || data.error) {
+                throw { status: response.status, msg: data.error?.message || `Erro ${response.status} da Groq.` };
+            }
+            const escolha = data.choices?.[0];
+            const texto = (escolha?.message?.content || '').trim();
+            if (escolha?.finish_reason === 'length') {
+                throw { tipo: 'CORTADO', msg: 'A resposta da Groq foi cortada pelo limite de tamanho.', parcial: texto };
+            }
+            if (!texto) throw { tipo: 'VAZIO', msg: 'Resposta vazia da Groq.' };
+            return texto;
+        }
+
+        const sleep = ms => new Promise(r => setTimeout(r, ms));
         let textoFinal = null;
+        let provedorUsado = '';
         let modeloUsado = null;
-        let ultimoErro = null;
-        let rascunhoReserva = null;
+        let melhorRascunho = null;
+        const erros = [];
 
         try {
-            for (let m = 0; m < MODELOS.length && !textoFinal; m++) {
-                const modelo = MODELOS[m];
-                for (let tentativa = 1; tentativa <= 2; tentativa++) {
-                    try {
-                        mostrarProgresso(
-                            `Preparando o sermão com ${modelo.label}...`,
-                            modelo.qualidadeReduzida
-                                ? 'Modelo reserva: a qualidade pode ficar abaixo do normal.'
-                                : `${m + 1} de ${MODELOS.length} opções, da melhor para a reserva.`
-                        );
-                        const texto = limparNomesReferencia(
-                            await chamarGemini(modelo, instrucaoSistema, prompt)
-                        );
-                        if (texto.trim().length < 2500) {
-                            // Curto demais: guarda como reserva e tenta um modelo melhor
-                            // antes de entregar um sermão incompleto.
-                            if (!rascunhoReserva) rascunhoReserva = { texto, modelo };
-                            ultimoErro = { tipo: 'QUALIDADE', msg: `${modelo.label} devolveu um texto curto demais.` };
+            for (const provedor of PROVEDORES) {
+                if (textoFinal) break;
+                if (!provedor.disponivel) {
+                    erros.push(`${provedor.nome}: sem chave configurada.`);
+                    continue;
+                }
+                for (const modelo of provedor.modelos) {
+                    if (textoFinal) break;
+                    for (let tentativa = 1; tentativa <= 2; tentativa++) {
+                        try {
+                            mostrarProgresso(
+                                `Consultando ${modelo.label}${modelo.reserva ? ' (reserva — qualidade reduzida)' : ''}...`,
+                                provedor.nome === 'Groq' ? 'shield' : 'auto_awesome',
+                                provedor.nome === 'Groq' ? 'text-blue-400' : 'text-gold'
+                            );
+                            const texto = limparNomesReferencia(
+                                await chamarModelo(provedor.nome, modelo, instrucaoSistema, instrucao));
+                            const avaliacao = avaliarSermao(texto, modoIgreja, modoBatalha);
+                            if (avaliacao.completo) {
+                                textoFinal = texto;
+                                provedorUsado = provedor.nome;
+                                modeloUsado = modelo;
+                            } else {
+                                if (!melhorRascunho || avaliacao.pontos > melhorRascunho.avaliacao.pontos) {
+                                    melhorRascunho = { texto, provedor: provedor.nome, modelo, avaliacao };
+                                }
+                                erros.push(`${modelo.label}: devolveu texto incompleto (${avaliacao.titulosPresentes}/${avaliacao.titulosTotal} seções).`);
+                            }
                             break;
+                        } catch (e) {
+                            const tipo = classificarErro(e);
+                            erros.push(`${modelo.label}: ${e?.msg || 'erro desconhecido'}`);
+                            if (e?.parcial && e.parcial.trim().length > 1000) {
+                                const parcial = limparNomesReferencia(e.parcial);
+                                const avaliacao = avaliarSermao(parcial, modoIgreja, modoBatalha);
+                                if (!melhorRascunho || avaliacao.pontos > melhorRascunho.avaliacao.pontos) {
+                                    melhorRascunho = { texto: parcial, provedor: provedor.nome, modelo, avaliacao };
+                                }
+                            }
+                            if (tipo === 'SOBRECARGA' && tentativa < 2) {
+                                mostrarProgresso(`${modelo.label} está ocupado. Tentando de novo em 4 segundos...`, 'hourglass_top');
+                                await sleep(4000);
+                                continue;
+                            }
+                            break; // próximo modelo/provedor, sem queimar cota repetindo
                         }
-                        textoFinal = texto;
-                        modeloUsado = modelo;
-                        break;
-                    } catch (e) {
-                        const tipo = classificarErroGemini(e);
-                        ultimoErro = { tipo, msg: e?.msg || e?.message || 'Erro desconhecido.' };
-                        if (tipo === 'AUTH' || tipo === 'PLANO') {
-                            mostrarErroGeracao(display, tipo, ultimoErro.msg);
-                            return;
-                        }
-                        if (tipo === 'SOBRECARGA' && tentativa < 2) {
-                            mostrarProgresso(`${modelo.label} está ocupado. Tentando de novo em 4 segundos...`);
-                            await delay(4000);
-                            continue;
-                        }
-                        break; // tenta o próximo modelo
                     }
                 }
             }
 
-            if (!textoFinal && rascunhoReserva) {
-                textoFinal = rascunhoReserva.texto;
-                modeloUsado = rascunhoReserva.modelo;
+            let avisoEstrutura = '';
+            if (!textoFinal && melhorRascunho) {
+                textoFinal = melhorRascunho.texto;
+                provedorUsado = melhorRascunho.provedor;
+                modeloUsado = melhorRascunho.modelo;
+                avisoEstrutura = 'O texto veio incompleto ou fora da estrutura pedida. Confira antes de pregar ou gere novamente.';
             }
 
             if (!textoFinal) {
-                mostrarErroGeracao(display, ultimoErro?.tipo || 'GERAL', ultimoErro?.msg || '');
+                display.innerHTML = `<div class='text-center py-20 px-4'>
+                    <span class='material-symbols-outlined text-6xl text-red-600 mb-4'>error</span>
+                    <h2 class='text-2xl font-bold text-red-600 mb-2'>Não foi possível gerar</h2>
+                    <p class='text-gray-400 mb-4'>Nenhum modelo respondeu. Detalhes:</p>
+                    <div class='text-left text-xs text-gray-500 bg-dark-surface border border-dark-border rounded-xl p-4 max-w-lg mx-auto leading-relaxed'>
+                        ${erros.map(e => escaparHTML(e)).join('<br>')}
+                    </div>
+                    <p class='text-gray-500 text-xs mt-4'>Confira as chaves em Configurações (botão Testar Chaves) e tente novamente em alguns minutos.</p>
+                </div>`;
                 return;
             }
 
-            atualizarStatusChave('ok');
-
+            // ── Revisão automática com o mesmo modelo ──
             let avisoRevisao = '';
+            let revisado = false;
             if (revisar) {
-                mostrarProgresso('Revisando português, coerência e referências...', `Revisão com ${modeloUsado.label}.`);
-                const instrucaoRevisao = `Você é um revisor rigoroso de textos cristãos em português brasileiro.
-Corrija ortografia, acentuação, concordância, pontuação, frases confusas, expressões inventadas, repetições e desvios do tema.
-Confira a coerência das referências bíblicas: se uma citação parecer inventada ou trocada, transforme-a em paráfrase fiel sem aspas ou corrija a referência somente se tiver certeza.
-Não acrescente ideias novas, não encurte o sermão e não mude a estrutura nem os títulos em negrito.
-Não cite nenhum pregador de referência. O pregador é ${MEU_NOME}.
+                mostrarProgresso(`Revisando português, coerência e referências com ${modeloUsado.label}...`, 'spellcheck');
+                const sistemaRevisao = `Você é um revisor rigoroso de sermões em português brasileiro.
+Corrija ortografia, acentuação, concordância, pontuação, frases confusas, expressões inventadas ou sem sentido, repetições e desvios do tema.
+Preserve a voz e as marcas de oralidade intencionais do texto (como "tá" ou "pra" quando fizerem parte do estilo); não formalize o sermão nem apague seu calor.
+Confira as referências bíblicas: se uma citação parecer inventada ou trocada, transforme-a em paráfrase fiel sem aspas ou corrija a referência somente se tiver certeza. Nunca invente versículo novo.
+Não acrescente ideias novas, não encurte o sermão, não mude a estrutura nem os títulos em negrito e não cite nenhum pregador de referência. O pregador é ${MEU_NOME}.
 Devolva somente o sermão revisado completo, sem comentários.`;
                 const promptRevisao = `Tema do sermão: "${tema}".
+Estrutura que deve ser mantida, com estes títulos em negrito: ${titulosEsperados(modoIgreja, modoBatalha).join(' / ')}.
 
 Revise integralmente o sermão abaixo e devolva a versão corrigida completa:
 
@@ -629,15 +1121,15 @@ Revise integralmente o sermão abaixo e devolva a versão corrigida completa:
 ${textoFinal}
 --- FIM DO SERMÃO ---`;
                 try {
-                    const revisado = limparNomesReferencia(
-                        await chamarGemini(modeloUsado, instrucaoRevisao, promptRevisao)
-                    );
-                    const proporcao = revisado.length / Math.max(textoFinal.length, 1);
-                    const problemasAntes = problemasDoSermao(textoFinal).length;
-                    const problemasDepois = problemasDoSermao(revisado).length;
-                    if (revisado.trim().length >= 2500 && proporcao >= 0.65 && proporcao <= 1.35 &&
-                        problemasDepois <= problemasAntes) {
-                        textoFinal = revisado;
+                    const textoRevisado = limparNomesReferencia(
+                        await chamarModelo(provedorUsado, modeloUsado, sistemaRevisao, promptRevisao));
+                    const proporcao = textoRevisado.length / Math.max(textoFinal.length, 1);
+                    const antes = avaliarSermao(textoFinal, modoIgreja, modoBatalha);
+                    const depois = avaliarSermao(textoRevisado, modoIgreja, modoBatalha);
+                    if (proporcao >= 0.65 && proporcao <= 1.35 && depois.pontos >= antes.pontos - 20000) {
+                        textoFinal = textoRevisado;
+                        revisado = true;
+                        if (depois.completo) avisoEstrutura = '';
                     } else {
                         avisoRevisao = 'A revisão automática foi descartada por segurança e o texto original foi mantido.';
                     }
@@ -651,30 +1143,32 @@ ${textoFinal}
                 textoFinal += `\n\n**Pregador: ${MEU_NOME}**`;
             }
 
+            const usouFallback = provedorUsado === 'Groq';
             sermaoAtual = { tema, pregador: MEU_NOME, modelo: modeloUsado.label };
             display.innerHTML = `
-                <div style="text-align:center; margin-bottom:16px;">
-                    <h2 style="margin:0; color:var(--gold); font-size:20px; text-transform:uppercase;">${escaparHTML(tema)}</h2>
-                    <p style="margin:6px 0 0; font-size:13px; color:#888;">
-                        Pregador: ${escaparHTML(MEU_NOME)} &nbsp;|&nbsp; Estilo: ${escaparHTML(referencia)}
+                <div class="mb-6" contenteditable="false">
+                    <h2 class="text-2xl font-bold text-gold uppercase mb-2">${escaparHTML(tema)}</h2>
+                    <p class="text-sm text-gray-400 uppercase">Pregador: ${escaparHTML(MEU_NOME)} | Duração: ${modoIgreja ? 'Igreja (~30 min)' : 'Devocional (10-15 min)'}${modoBatalha ? ` | <span class="text-gold">Batalha Espiritual · ${escaparHTML(abordagemBatalha)}</span>` : ''}</p>
+                    <p class="text-xs mt-2 font-mono flex items-center gap-1.5 ${usouFallback ? 'text-blue-500' : 'text-gray-500'}">
+                        <span class="material-symbols-outlined text-xs">${usouFallback ? 'shield' : 'auto_awesome'}</span>
+                        Estrutura homilética montada via ${escaparHTML(modeloUsado.label)}${revisado ? ' · revisado automaticamente' : ''}
                     </p>
-                    <p style="margin:4px 0 0; font-size:11px; color:#555;">
-                        Gerado com ${escaparHTML(modeloUsado.label)}${revisar && !avisoRevisao ? ' e revisado automaticamente' : ''}
-                    </p>
-                    ${modeloUsado.qualidadeReduzida ? '<p style="margin:8px 0 0; font-size:12px; color:#f39c12;">⚠️ Foi usado o modelo reserva (Lite). Confira o texto com atenção redobrada.</p>' : ''}
-                    ${avisoRevisao ? `<p style="margin:8px 0 0; font-size:12px; color:#f39c12;">⚠️ ${escaparHTML(avisoRevisao)}</p>` : ''}
+                    ${modeloUsado.reserva ? '<p class="text-xs mt-2 text-yellow-500">⚠️ Foi usado o modelo reserva, de qualidade reduzida. Confira o texto com atenção redobrada.</p>' : ''}
+                    ${avisoEstrutura ? `<p class="text-xs mt-2 text-yellow-500">⚠️ ${escaparHTML(avisoEstrutura)}</p>` : ''}
+                    ${avisoRevisao ? `<p class="text-xs mt-2 text-yellow-500">⚠️ ${escaparHTML(avisoRevisao)}</p>` : ''}
                 </div>
-                <hr style="border-top:1px solid #333; margin-bottom:16px;">
-                ${formatarSermao(textoFinal)}`;
+                <hr class="border-dark-border mb-6" contenteditable="false">
+                <div class="focus:outline-none">${formatarSermao(textoFinal)}</div>`;
 
             salvarNoHistorico(tema.toUpperCase(), display.innerHTML);
         } finally {
             btn.disabled = false;
-            btn.innerHTML = "<i class='fa-solid fa-wand-magic-sparkles'></i> GERAR SERMÃO";
+            btn.innerHTML = "<span class='material-symbols-outlined' data-weight='fill'>auto_awesome</span> Gerar Sermão";
+            display.setAttribute("contenteditable", "true");
         }
     }
 
-    // ── Histórico Local ──
+    // ── HISTÓRICO LOCAL ──
     function lerHistoricoLocal() {
         try {
             const h = lerHistoricoLocal();
@@ -686,8 +1180,7 @@ ${textoFinal}
 
     function salvarNoHistorico(titulo, conteudo) {
         const h = lerHistoricoLocal();
-        const data = new Date().toLocaleDateString('pt-BR');
-        h.unshift({ titulo, conteudo, data });
+        h.unshift({ titulo, conteudo, data: new Date().toLocaleDateString('pt-BR') });
         if (h.length > 10) h.pop();
         localStorage.setItem('hist_sermoes_v3', JSON.stringify(h));
         atualizarInterfaceHistorico();
@@ -697,11 +1190,17 @@ ${textoFinal}
         const div = document.getElementById('lista-historico');
         const h = lerHistoricoLocal();
         div.innerHTML = h.map((item, idx) => `
-            <div class="history-item" onclick="verHistoricoLocal(${idx})">
-                <span class="badge">${escaparHTML(item.data)}</span><br>
-                <strong style="color:var(--gold); font-size:17px;">${escaparHTML(item.titulo)}</strong>
+            <div onclick="verHistoricoLocal(${idx})" class="p-4 hover:bg-dark-surface cursor-pointer transition-all group flex justify-between items-center gap-3">
+                <div class="flex-1">
+                    <p class="text-sm font-bold group-hover:text-gold transition-colors">${escaparHTML(item.titulo)}</p>
+                    <p class="text-[10px] text-gray-500 uppercase">${escaparHTML(item.data)}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="event.stopPropagation(); deletarSermaoLocal(${idx})" class="bg-red-900/30 text-red-500 p-1 rounded hover:bg-red-900/50"><span class="material-symbols-outlined text-sm">delete</span></button>
+                    <span class="material-symbols-outlined text-gray-700 group-hover:text-gold">arrow_forward_ios</span>
+                </div>
             </div>
-        `).join('') || '<p style="color:#555; text-align:center;">Nenhum sermão salvo ainda.</p>';
+        `).join('') || '<p class="p-4 text-center text-gray-600 text-xs">Nenhum registro local.</p>';
     }
 
     function verHistoricoLocal(i) {
@@ -712,56 +1211,67 @@ ${textoFinal}
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    function limparHistorico() {
-        if (confirm("Apagar todo o histórico local?")) {
-            localStorage.removeItem('hist_sermoes_v3');
-            atualizarInterfaceHistorico();
-        }
+    function deletarSermaoLocal(idx) {
+        if (!confirm("Deseja realmente excluir este sermão do histórico local?")) return;
+        const h = lerHistoricoLocal();
+        h.splice(idx, 1);
+        localStorage.setItem('hist_sermoes_v3', JSON.stringify(h));
+        atualizarInterfaceHistorico();
     }
 
-    // ── Salvar na Nuvem ──
+    function limparHistoricoLocal() {
+        if(!confirm("Deseja mesmo limpar todo o histórico armazenado localmente?")) return;
+        localStorage.removeItem('hist_sermoes_v3');
+        atualizarInterfaceHistorico();
+    }
+
+    // ── NUVEM (Sincronização e Lotes) ──
     async function salvarNoBanco() {
-        const tema   = sermaoAtual.tema || document.getElementById('tema').value;
+        const tema = sermaoAtual.tema || document.getElementById('tema').value || "Sermão Customizado";
         const sermao = document.getElementById('roteiro').innerHTML;
-        if (sermao.length < 100 || sermao.includes('aparecerá aqui') || sermao.includes('Configure') || sermao.includes('Olá')) {
-            return alert("Gere um sermão antes de salvar na nuvem!");
-        }
+        if (sermao.length < 100 || sermao.includes('aparecerá aqui')) return alert("Gere ou digite um sermão primeiro!");
+        
         fetch(URL_WEB_APP, {
             method: "POST", mode: "no-cors",
-            body: JSON.stringify({ action: "create", tema: tema || "Sem Título", pregador: MEU_NOME, sermao })
+            body: JSON.stringify({ action: "create", tema: tema, pregador: MEU_NOME, sermao })
         });
-        alert("✅ Sermão enviado para a nuvem. Confira no Histórico se ele apareceu.");
+        alert("✅ Sermão enviado para a nuvem. Confira na Biblioteca se ele apareceu.");
     }
 
-    // ── Histórico Nuvem ──
     async function abrirHistorico() {
         const modal = document.getElementById('modalHistorico');
         const lista = document.getElementById('listaSermoes');
-        modal.style.display = 'block';
-        lista.innerHTML = '<p style="color:#888; text-align:center; padding:20px;"><i class="fa-solid fa-circle-notch fa-spin"></i> Buscando...</p>';
+        document.getElementById('select-all-cloud').checked = false;
+        modal.classList.remove('hidden');
+        lista.innerHTML = '<p class="text-center py-10 text-gray-500"><span class="material-symbols-outlined animate-spin">sync</span> Sincronizando com a nuvem...</p>';
 
         try {
-            const resp  = await fetch(URL_WEB_APP + "?action=read");
+            const resp = await fetch(URL_WEB_APP + "?action=read");
             const dados = await resp.json();
             window.bancoDados = dados;
-
-            lista.innerHTML = dados.length
-                ? dados.slice().reverse().map(s => `
-                    <div class="item-lista" id="item-${s.id}">
-                        <div style="flex:1; cursor:pointer;" onclick="verSermaoBanco('${s.id}')">
-                            <strong>${escaparHTML(s.tema || 'Sem título')}</strong>
-                            <div class="item-data">${escaparHTML(s.pregador || MEU_NOME)}</div>
+            lista.innerHTML = dados.length ? dados.slice().reverse().map(s => `
+                <div class="bg-dark-surface p-4 rounded-xl border border-dark-border flex justify-between items-center group gap-3">
+                    <div class="flex items-center gap-3 flex-1">
+                        <input type="checkbox" value="${s.id}" class="cloud-batch-checkbox rounded bg-dark-bg border-dark-border text-gold focus:ring-0 cursor-pointer">
+                        <div onclick="verSermaoBanco('${s.id}')" class="cursor-pointer">
+                            <strong class="text-gold block hover:underline">${escaparHTML(s.tema || 'Sem título')}</strong>
+                            <span class="text-[10px] text-gray-500 uppercase">${escaparHTML(s.pregador || MEU_NOME)}</span>
                         </div>
-                        <div style="display:flex; gap:8px; margin-left:10px;">
-                            <button class="btn-abrir" onclick="verSermaoBanco('${s.id}')">ABRIR</button>
-                            <button class="btn-excluir" onclick="deletarSermao('${s.id}')"><i class="fa-solid fa-trash"></i></button>
-                        </div>
-                    </div>`).join('')
-                : '<p style="color:#555; text-align:center; padding:20px;">Nenhum registro na nuvem.</p>';
-
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="verSermaoBanco('${s.id}')" class="bg-gold text-dark-bg px-3 py-1 rounded text-[10px] font-bold uppercase hover:brightness-110">Abrir</button>
+                        <button onclick="deletarSermao('${s.id}')" class="bg-red-900/30 text-red-500 p-1 rounded hover:bg-red-900/50"><span class="material-symbols-outlined text-sm">delete</span></button>
+                    </div>
+                </div>
+            `).join('') : '<p class="text-center py-10 text-gray-600">Nenhum sermão na nuvem.</p>';
         } catch (e) {
-            lista.innerHTML = '<p style="color:#e74c3c; text-align:center; padding:20px;">Erro ao carregar histórico da nuvem.</p>';
+            lista.innerHTML = '<p class="text-center py-10 text-red-500">Erro de conexão.</p>';
         }
+    }
+
+    function toggleSelecionarTodosCloud(master) {
+        const checkboxes = document.querySelectorAll('.cloud-batch-checkbox');
+        checkboxes.forEach(cb => cb.checked = master.checked);
     }
 
     function verSermaoBanco(id) {
@@ -769,38 +1279,66 @@ ${textoFinal}
         if (s) {
             sermaoAtual = { tema: s.tema || "", pregador: s.pregador || MEU_NOME, modelo: "" };
             document.getElementById('roteiro').innerHTML = s.sermao;
-            document.getElementById('modalHistorico').style.display = 'none';
+            document.getElementById('modalHistorico').classList.add('hidden');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
     }
 
     async function deletarSermao(id) {
-        if (!confirm("Remover este sermão da nuvem?")) return;
-        const el = document.getElementById(`item-${id}`);
-        if (el) el.style.opacity = '0.3';
-        fetch(URL_WEB_APP, {
-            method: "POST", mode: "no-cors",
-            body: JSON.stringify({ action: "delete", id })
-        });
-        setTimeout(() => el?.remove(), 500);
+        if (!confirm("Excluir da nuvem?")) return;
+        fetch(URL_WEB_APP, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "delete", id }) });
+        setTimeout(abrirHistorico, 500);
     }
 
-    // ── PDF ──
+    async function deletarSermoesEmLote() {
+        const marcados = document.querySelectorAll('.cloud-batch-checkbox:checked');
+        if(marcados.length === 0) return alert("Nenhum sermão selecionado!");
+        if(!confirm(`Confirma a exclusão de ${marcados.length} sermões em lote?`)) return;
+
+        for(let cb of marcados) {
+            fetch(URL_WEB_APP, { method: "POST", mode: "no-cors", body: JSON.stringify({ action: "delete", id: cb.value }) });
+        }
+        alert("Comandos de exclusão enviados!");
+        setTimeout(abrirHistorico, 800);
+    }
+
+    // ── UTILITÁRIOS ──
     function baixarPDF() {
         const el = document.getElementById('roteiro');
-        if (el.innerHTML.includes('aparecerá aqui') || el.innerHTML.includes('Olá')) {
-            return alert("Gere um sermão antes de exportar!");
-        }
+        if (el.innerText.includes('aparecerá aqui')) return alert("Gere um sermão primeiro!");
         html2pdf().set({
-            margin: 12,
-            filename: `Sermao_${(sermaoAtual.tema || MEU_NOME).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'sem_titulo'}.pdf`,
+            margin: 12, filename: `Sermao_${(sermaoAtual.tema || MEU_NOME).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'sem_titulo'}.pdf`,
             image: { type: 'jpeg', quality: 0.98 },
             html2canvas: { scale: 2, backgroundColor: '#161616' },
             jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
         }).from(el).save();
     }
 
-    // Ctrl+Enter para gerar
+    async function copiarTexto() {
+        const el = document.getElementById('roteiro');
+        const texto = (el.innerText || '').trim();
+        if (!texto || texto.includes('aparecerá aqui')) return alert("Gere um sermão primeiro!");
+        try {
+            await navigator.clipboard.writeText(texto);
+            alert("✅ Sermão copiado!");
+        } catch (_) {
+            const area = document.createElement('textarea');
+            area.value = texto;
+            area.style.position = 'fixed';
+            area.style.opacity = '0';
+            document.body.appendChild(area);
+            area.select();
+            try {
+                document.execCommand('copy');
+                alert("✅ Sermão copiado!");
+            } catch (e) {
+                alert("Não foi possível copiar automaticamente. Selecione o texto e copie manualmente.");
+            }
+            area.remove();
+        }
+    }
+
+    // Ctrl+Enter para gerar rápido
     document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('tema').addEventListener('keydown', e => {
             if (e.ctrlKey && e.key === 'Enter') gerarSermao();
