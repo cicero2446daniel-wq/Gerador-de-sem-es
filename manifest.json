@@ -1,9 +1,11 @@
 {
-  "name": "Gerador de Sermões Pro",
+  "name": "Gerador de Sermões Pro v4",
   "short_name": "Sermões Pro",
   "start_url": "index.html",
   "display": "standalone",
-  "background_color": "#1a1a1a",
-  "theme_color": "#f5b041",
-  "scope": "./"
+  "background_color": "#0b0b0b",
+  "theme_color": "#c5a059",
+  "scope": "./",
+  "lang": "pt-BR",
+  "description": "Gerador de sermões com revisão automática de português e coerência."
 }
